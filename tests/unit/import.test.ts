@@ -56,3 +56,13 @@ test('only same-origin POST requests within the visitor limit can trigger a fetc
 	assert.equal((await worker.fetch(post('https://example.org'), env)).status, 403);
 	assert.equal((await worker.fetch(post('https://allofthe.tools'), env)).status, 429);
 });
+
+test('an imported file is named after the last part of its link', async () => {
+	const { importedName } = await import('../../src/scripts/intake.ts');
+	assert.equal(importedName('https://example.org/a/photo.png?size=large#top'), 'photo.png');
+	assert.equal(importedName('https://example.org/a/My%20photo%20%C3%A9.png'), 'My photo é.png');
+	assert.equal(importedName('https://example.org/a%2Fb.png'), 'a_b.png');
+	assert.equal(importedName('https://example.org/100%25.png'), '100%.png');
+	assert.equal(importedName('https://example.org/%E0%A4%A.png'), '%E0%A4%A.png');
+	assert.equal(importedName('https://example.org/'), 'import');
+});

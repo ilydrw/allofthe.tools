@@ -412,3 +412,95 @@ test('audio is converted locally from WAV to MP3 and back', async () => {
 	assert.equal((await download(page,0)).buffer.toString('ascii', 8,12), 'WAVE');
 	await close();
 });
+
+/** A two-second tone as a WAV file. */
+function toneWav() {
+	const samples = 22050;
+	const buffer = Buffer.alloc(44 + samples * 2);
+	buffer.write('RIFF');
+	buffer.writeUInt32LE(buffer.length - 8, 4);
+	buffer.write('WAVEfmt ', 8);
+	buffer.writeUInt32LE(16, 16);
+	buffer.writeUInt16LE(1, 20);
+	buffer.writeUInt16LE(1, 22);
+	buffer.writeUInt32LE(44100, 24);
+	buffer.writeUInt32LE(88200, 28);
+	buffer.writeUInt16LE(2, 32);
+	buffer.writeUInt16LE(16, 34);
+	buffer.write('data', 36);
+	buffer.writeUInt32LE(samples * 2, 40);
+	for (let i = 0; i < samples; i++) buffer.writeInt16LE(Math.round(8000 * Math.sin(i / 16)), 44 + i * 2);
+	return { buffer, name: 'tone.wav', mimeType: 'audio/wav' };
+}
+
+test('MP4 and MOV are written as H.264 and AAC, whatever the source held', { timeout: TEST_TIMEOUT_MS }, async () => {
+	// VP9 video and Opus sound: both fit in an MP4 unchanged, and then play in few of the places an MP4 is wanted for.
+	const clip = { buffer: await readFile(new URL('./fixtures/clip.webm', import.meta.url)), name: 'clip.webm', mimeType: 'video/webm' };
+	for (const target of ['mp4', 'mov']) {
+		const { page, problems, close } = await open('/video-converter');
+		await convert(page, [clip], target);
+		assert.equal((await rows(page))[0].status, 'done', `${target}: ${(await rows(page))[0].detail} ${problems.join(' ')}`);
+		const { name, buffer } = await download(page, 0);
+		assert.equal(name, `clip.${target}`);
+		assert.equal(buffer.toString('latin1', 4, 8), 'ftyp');
+		for (const codec of ['avc1', 'mp4a']) assert.ok(buffer.includes(codec), `${target} has a ${codec} track`);
+		for (const codec of ['vp09', 'Opus']) assert.ok(!buffer.includes(codec), `${target} has no ${codec} track`);
+		assert.deepEqual(problems, []);
+		await close();
+	}
+});
+
+test('M4A is written in browsers that have no AAC encoder of their own', { timeout: TEST_TIMEOUT_MS }, async () => {
+	const { page, problems, close } = await open('/audio-converter');
+	await convert(page, [toneWav()], 'm4a');
+	assert.equal((await rows(page))[0].status, 'done', `${(await rows(page))[0].detail} ${problems.join(' ')}`);
+	const { name, buffer } = await download(page, 0);
+	assert.equal(name, 'tone.m4a');
+	assert.equal(buffer.toString('latin1', 4, 8), 'ftyp');
+	assert.ok(buffer.includes('mp4a'));
+	assert.deepEqual(problems, []);
+	await close();
+});
+
+test('an SVG is drawn at the width asked for, not enlarged from its own size', { timeout: TEST_TIMEOUT_MS }, async () => {
+	const icon = {
+		name: 'dot.svg',
+		mimeType: 'image/svg+xml',
+		buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="10" fill="rgb(200,30,40)"/></svg>'),
+	};
+	// Ten pixels either side of the circle's edge. Enlarged from 24 pixels, the edge would be a blur twice that wide.
+	const sharp = (image, size) => {
+		const middle = size / 2;
+		const edge = middle - (size * 10) / 24;
+		const step = size / 48;
+		assert.ok(isNear(image.pixel(Math.round(edge + step), middle), RED, 2), `inside the edge at ${size}`);
+		assert.equal(image.pixel(Math.round(edge + step), middle)[3], 255, `opaque inside the edge at ${size}`);
+		assert.equal(image.pixel(Math.round(edge - step), middle)[3], 0, `clear outside the edge at ${size}`);
+	};
+
+	const { page, problems, close } = await open('/svg-converter');
+	await page.setInputFiles('[data-input]', [icon]);
+	// An SVG added to the SVG tool is for exporting, so the tool moves off "trace to SVG".
+	await page.waitForFunction(() => document.querySelector('[data-target]').value === 'png');
+	await page.click('[data-convert]');
+	await page.waitForSelector('[data-download]:visible');
+	const own = await inspect((await download(page, 0)).buffer);
+	assert.deepEqual([own.width, own.height], [24, 24], 'its own size when no width is set');
+
+	await page.fill('[data-resize] input', '480');
+	await page.click('[data-convert]');
+	await page.waitForSelector('[data-download]:visible');
+	const wide = await inspect((await download(page, 0)).buffer);
+	assert.deepEqual([wide.format, wide.width, wide.height], ['png', 480, 480]);
+	sharp(wide, 480);
+
+	await page.selectOption('[data-target]', 'ico');
+	await page.click('[data-convert]');
+	await page.waitForSelector('[data-download]:visible');
+	const { buffer } = await download(page, 0);
+	const largest = 6 + 6 * 16;
+	const offset = buffer.readUInt32LE(largest + 12);
+	sharp(await inspect(buffer.subarray(offset, offset + buffer.readUInt32LE(largest + 8))), 256);
+	assert.deepEqual(problems, []);
+	await close();
+});

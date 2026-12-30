@@ -5,7 +5,7 @@ import type { ConvertOptions } from '../lib/convert/protocol.ts';
 import { convertedName, describeSizeChange, formatBytes, uniqueNames } from '../lib/filenames.ts';
 import { tools, type Target } from '../lib/services.ts';
 import { services } from '../config/site.ts';
-import { inspectFile, mountImport } from './intake.ts';
+import { drawSvg, inspectFile, mountImport } from './intake.ts';
 
 /**
  * The converter on the page: the list of files, the options, and the buttons. The markup is
@@ -25,6 +25,10 @@ interface Item {
 	file: File;
 	source?: Blob;
 	label?: string;
+	/** An SVG is drawn at the size asked for when it is converted, not when it is added. */
+	svg: boolean;
+	/** Set while an SVG is being drawn for a conversion, so a drawing that was given up can tell. */
+	drawing: object | null;
 	checking: boolean;
 	status: Status;
 	/** The pool's id for this file's conversion while one is waiting or running. */
@@ -70,6 +74,7 @@ export function mountConverter(root: HTMLElement): void {
 	const width = need<HTMLInputElement>(root, '[data-resize] input');
 	const detail = need<HTMLInputElement>(root, '[data-detail-level]');
 	const precision = need<HTMLInputElement>(root, '[data-precision]');
+	const note = need<HTMLElement>(root, '[data-note]');
 	const items: Item[] = [];
 	// Started with the first conversion, so a visitor who only reads the page starts no workers.
 	let pool: ConverterPool | null = null;
@@ -85,20 +90,26 @@ export function mountConverter(root: HTMLElement): void {
 		const { defaultQuality, id } = target();
 		need<HTMLElement>(root, '.trace').hidden = id !== 'svg';
 		need<HTMLElement>(root, '[data-resize]').hidden = media || id === 'svg' || id === 'ico';
-		need<HTMLElement>(root, '[data-note]').textContent = media ? 'Available codecs depend on your browser.'
-			: id === 'ico' ? 'Seven sizes from 16 to 256 px. Transparent padding preserves proportions.'
-			: id === 'svg' ? 'Traces the first frame at up to 1,600 px.'
-			: 'First frame only. Image metadata is removed.';
+		showNote();
 		qualityField.hidden = defaultQuality === null;
 		if (useDefault && defaultQuality !== null) quality.value = String(defaultQuality);
 		qualityValue.textContent = quality.value;
+	}
+
+	function showNote(): void {
+		const { id } = target();
+		note.textContent = media ? 'MP4, MOV and M4A are written as H.264 and AAC, which play almost everywhere. Other codecs depend on your browser.'
+			: id === 'ico' ? 'Seven sizes from 16 to 256 px. Transparent padding preserves proportions.'
+			: id === 'svg' ? 'Traces the first frame at up to 1,600 px.'
+			: items.some(item => item.svg) ? 'An SVG is drawn at the width you set, or at its own size if you set none. Image metadata is removed.'
+			: 'First frame only. Image metadata is removed.';
 	}
 
 	function addFiles(files: Iterable<File>): void {
 		for (const file of files) {
 			const fragment = rowTemplate.content.cloneNode(true) as DocumentFragment;
 			const item: Item = {
-				file, checking: true,
+				file, checking: true, svg: false, drawing: null,
 				status: 'ready',
 				job: null,
 				converted: null,
@@ -124,8 +135,9 @@ export function mountConverter(root: HTMLElement): void {
 
 	async function inspect(item: Item) {
 		try {
-			const { label, source } = await inspectFile(item.file, media);
+			const { label, source, svg } = await inspectFile(item.file, media);
 			item.source = source;
+			item.svg = svg;
 			item.label = label;
 			if (items.length === 1 && tool === 'svg' && label === 'SVG' && targetSelect.value === 'svg') {
 				targetSelect.value = 'png';
@@ -168,6 +180,7 @@ export function mountConverter(root: HTMLElement): void {
 		const failed = count('failed');
 
 		const checking = items.some(item => item.checking);
+		showNote();
 		optionsPanel.hidden = !root.dataset.preset && !items.some(item => !item.checking);
 		footer.hidden = items.length === 0;
 		convert.disabled = checking || toConvert === 0;
@@ -197,15 +210,45 @@ export function mountConverter(root: HTMLElement): void {
 					item.checking = true;
 					void inspect(item);
 				}
-			} else if (item.status === 'ready' || item.status === 'failed') startItem(pool, item, format, options);
+			} else if (item.status !== 'ready' && item.status !== 'failed') {
+				continue;
+			} else if (item.svg) {
+				void startSvg(pool, item, format, options);
+			} else {
+				startItem(pool, item, item.source, format, options);
+			}
 		}
 		showSummary();
 	}
 
-	function startItem(workers: ConverterPool, item: Item, format: Target, options: ConvertOptions): void {
+	/** Draws an SVG at the size this conversion needs, then converts the drawing like any other image. */
+	async function startSvg(workers: ConverterPool, item: Item, format: Target, options: ConvertOptions): Promise<void> {
+		const drawing = {};
+		item.drawing = drawing;
 		item.status = 'waiting';
 		item.error = null;
-		const job = workers.convert(item.source ?? item.file, options, () => {
+		showItem(item);
+		let source: Blob | null = null;
+		try {
+			// An icon's largest size is 256 pixels. Anything else is as wide as asked, or the size the file states.
+			source = await drawSvg(item.file, format.id === 'ico' ? { fit: 256 } : { width: options.maxWidth || undefined });
+		} catch (error) {
+			if (item.drawing !== drawing) return;
+			item.status = 'failed';
+			item.error = describeError(error instanceof ConvertError ? error.code : 'unreadable');
+		}
+		// Removed, or sent back to waiting by a changed option, while it was being drawn.
+		if (item.drawing !== drawing) return;
+		item.drawing = null;
+		if (source) startItem(workers, item, source, format, options);
+		else showItem(item);
+		showSummary();
+	}
+
+	function startItem(workers: ConverterPool, item: Item, source: Blob, format: Target, options: ConvertOptions): void {
+		item.status = 'waiting';
+		item.error = null;
+		const job = workers.convert(source, options, () => {
 			item.status = 'converting';
 			showItem(item);
 			showSummary();
@@ -242,6 +285,7 @@ export function mountConverter(root: HTMLElement): void {
 
 	/** Stops a file's conversion and frees its converted copy. */
 	function release(item: Item): void {
+		item.drawing = null;
 		if (item.job !== null) {
 			const job = item.job;
 			item.job = null;
