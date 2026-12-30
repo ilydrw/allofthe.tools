@@ -1,5 +1,6 @@
 /** Every way a conversion can end without a file. */
 export type ConvertErrorCode =
+	| 'media' | 'no-audio' | 'no-video' | 'trace'
 	| 'empty'
 	| 'unreadable'
 	| 'heic'
@@ -22,6 +23,10 @@ export class ConvertError extends Error {
 /** What the person sees: what happened and, where there is something to do, what. */
 export function describeError(code: ConvertErrorCode): string {
 	switch (code) {
+		case 'no-audio': return 'No audio track found. Choose a file with sound.';
+		case 'no-video': return 'No video track found. Try the audio converter.';
+		case 'media': return 'This browser cannot convert these tracks. Try another output format or browser.';
+		case 'trace': return 'No shapes found. Increase detail or try a different image.';
 		case 'empty':
 			return 'This file is empty.';
 		case 'unreadable':

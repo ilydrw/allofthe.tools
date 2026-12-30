@@ -27,12 +27,10 @@ const related = conversions.filter(
 	description={`Convert ${source.label} images to ${target.label} in your browser. Files are converted on your device and never uploaded.`}
 >
 	<h1 class="nameplate">{source.label} to {target.label}</h1>
-	<p class="lede">
-		Convert {source.label} images to {target.label}. The conversion runs in your browser, so nothing is uploaded.
-	</p>
-
 	<Converter target={target.id} />
 
+	<details class="formats">
+		<summary>Format details and related conversions</summary>
 	<section class="section" aria-labelledby="changes">
 		<h2 class="section__title" id="changes">What changes from {source.label} to {target.label}</h2>
 		<ul class="notes">
@@ -58,4 +56,5 @@ const related = conversions.filter(
 			}
 		</ul>
 	</section>
+	</details>
 </Base>

@@ -30,6 +30,10 @@ export function conversionNotes({ source, target }: Conversion): string[] {
 	if (source.id === 'gif') {
 		notes.push('Only the first frame of an animated GIF is converted.');
 	}
+	if (target.id === 'ico') {
+		notes.push('The image fits inside each square icon with transparent padding.');
+		return notes;
+	}
 	if (target.defaultQuality !== null) {
 		notes.push(`${target.label} discards some detail to make the file smaller. The quality setting controls how much.`);
 	} else if (source.defaultQuality !== null) {

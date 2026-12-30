@@ -1,10 +1,13 @@
-import type { ImageFormatId } from '../formats.ts';
+import type { Target } from '../services.ts';
 import type { ConvertErrorCode } from './errors.ts';
 
 /** The messages the page and its conversion workers exchange. */
 
 export interface ConvertOptions {
-	target: ImageFormatId;
+	target: Target['id'];
+	precision?: number;
+	detail?: number;
+	maxWidth?: number;
 	/** 1 to 100. Ignored by formats without a quality setting. */
 	quality: number;
 }
@@ -15,10 +18,10 @@ export interface ConvertRequest {
 	options: ConvertOptions;
 }
 
-export interface ConvertedImage {
+export interface ConvertedFile {
 	blob: Blob;
-	width: number;
-	height: number;
+	width?: number;
+	height?: number;
 }
 
-export type ConvertResponse = ({ id: number; ok: true } & ConvertedImage) | { id: number; ok: false; code: ConvertErrorCode };
+export type ConvertResponse = ({ id: number; ok: true } & ConvertedFile) | { id: number; ok: false; code: ConvertErrorCode };

@@ -3,7 +3,9 @@ import { ConvertError, describeError } from '../lib/convert/errors.ts';
 import { ConverterPool, poolSize } from '../lib/convert/pool.ts';
 import type { ConvertOptions } from '../lib/convert/protocol.ts';
 import { convertedName, describeSizeChange, formatBytes, uniqueNames } from '../lib/filenames.ts';
-import { findOutputFormat, type ImageFormat } from '../lib/formats.ts';
+import { tools, type Target } from '../lib/services.ts';
+import { services } from '../config/site.ts';
+import { inspectFile, mountImport } from './intake.ts';
 
 /**
  * The converter on the page: the list of files, the options, and the buttons. The markup is
@@ -21,6 +23,9 @@ interface Converted {
 
 interface Item {
 	file: File;
+	source?: Blob;
+	label?: string;
+	checking: boolean;
 	status: Status;
 	/** The pool's id for this file's conversion while one is waiting or running. */
 	job: number | null;
@@ -55,19 +60,35 @@ export function mountConverter(root: HTMLElement): void {
 		return;
 	}
 
+	const service = services.find(({ id }) => id === root.dataset.converter);
+	if (!service) throw new Error('Unknown converter');
+	const { outputs } = tools[service.id];
+	const tool = service.id;
+	const media = service.id === 'audio' || service.id === 'video';
+	const optionsPanel = need<HTMLElement>(root, '.bench__options');
+	const footer = need<HTMLElement>(root, '.bench__footer');
+	const width = need<HTMLInputElement>(root, '[data-resize] input');
+	const detail = need<HTMLInputElement>(root, '[data-detail-level]');
+	const precision = need<HTMLInputElement>(root, '[data-precision]');
 	const items: Item[] = [];
 	// Started with the first conversion, so a visitor who only reads the page starts no workers.
 	let pool: ConverterPool | null = null;
 
-	function target(): ImageFormat {
-		const format = findOutputFormat(targetSelect.value);
+	function target(): Target {
+		const format = outputs.find(option => option.id === targetSelect.value);
 		if (!format) throw new Error(`The converter cannot write "${targetSelect.value}".`);
 		return format;
 	}
 
 	/** Shows the quality control only for formats that have one. */
 	function showQuality(useDefault: boolean): void {
-		const { defaultQuality } = target();
+		const { defaultQuality, id } = target();
+		need<HTMLElement>(root, '.trace').hidden = id !== 'svg';
+		need<HTMLElement>(root, '[data-resize]').hidden = media || id === 'svg' || id === 'ico';
+		need<HTMLElement>(root, '[data-note]').textContent = media ? 'Available codecs depend on your browser.'
+			: id === 'ico' ? 'Seven sizes from 16 to 256 px. Transparent padding preserves proportions.'
+			: id === 'svg' ? 'Traces the first frame at up to 1,600 px.'
+			: 'First frame only. Image metadata is removed.';
 		qualityField.hidden = defaultQuality === null;
 		if (useDefault && defaultQuality !== null) quality.value = String(defaultQuality);
 		qualityValue.textContent = quality.value;
@@ -77,7 +98,7 @@ export function mountConverter(root: HTMLElement): void {
 		for (const file of files) {
 			const fragment = rowTemplate.content.cloneNode(true) as DocumentFragment;
 			const item: Item = {
-				file,
+				file, checking: true,
 				status: 'ready',
 				job: null,
 				converted: null,
@@ -96,12 +117,32 @@ export function mountConverter(root: HTMLElement): void {
 			items.push(item);
 			showItem(item);
 			list.append(fragment);
+			void inspect(item);
 		}
 		showSummary();
 	}
 
+	async function inspect(item: Item) {
+		try {
+			const { label, source } = await inspectFile(item.file, media);
+			item.source = source;
+			item.label = label;
+			if (items.length === 1 && tool === 'svg' && label === 'SVG' && targetSelect.value === 'svg') {
+				targetSelect.value = 'png';
+				showQuality(true);
+			}
+		} catch (error) {
+			item.error = describeError(error instanceof ConvertError ? error.code : 'unreadable');
+			item.status = 'failed';
+		}
+		item.checking = false;
+		if (!items.includes(item)) return;
+		showItem(item);
+		showSummary();
+	}
+
 	function showItem(item: Item): void {
-		const size = formatBytes(item.file.size);
+		const size = (item.label ? item.label + ' · ' : '') + formatBytes(item.file.size);
 		item.row.dataset.status = item.status;
 		item.download.hidden = item.converted === null;
 		if (item.converted) {
@@ -113,7 +154,7 @@ export function mountConverter(root: HTMLElement): void {
 		} else if (item.status === 'failed') {
 			item.detail.textContent = item.error;
 		} else if (item.status === 'ready') {
-			item.detail.textContent = size;
+			item.detail.textContent = item.checking ? 'Detecting format…' : size;
 		} else {
 			item.detail.textContent = `${size}, ${item.status}`;
 		}
@@ -126,7 +167,10 @@ export function mountConverter(root: HTMLElement): void {
 		const done = count('done');
 		const failed = count('failed');
 
-		convert.disabled = toConvert === 0;
+		const checking = items.some(item => item.checking);
+		optionsPanel.hidden = !root.dataset.preset && !items.some(item => !item.checking);
+		footer.hidden = items.length === 0;
+		convert.disabled = checking || toConvert === 0;
 		convert.textContent = toConvert === 0 ? 'Convert' : `Convert ${toConvert} ${toConvert === 1 ? 'file' : 'files'}`;
 		// One finished file has its own Download button. A ZIP is for several.
 		downloadAll.hidden = done < 2;
@@ -142,19 +186,26 @@ export function mountConverter(root: HTMLElement): void {
 	}
 
 	function start(): void {
-		pool ??= new ConverterPool(createBrowserWorker, poolSize(navigator.hardwareConcurrency));
+		if (!width.parentElement?.hidden && !width.reportValidity()) return;
+		pool ??= new ConverterPool(createBrowserWorker, tool === 'image' ? poolSize(navigator.hardwareConcurrency) : 1);
 		const format = target();
-		const options: ConvertOptions = { target: format.id, quality: Number(quality.value) };
+		const options: ConvertOptions = { target: format.id, quality: Number(quality.value),
+			maxWidth: Number(width.value), detail: Number(detail.value), precision: Number(precision.value) };
 		for (const item of items) {
-			if (item.status === 'ready' || item.status === 'failed') startItem(pool, item, format, options);
+			if (!item.source) {
+				if (!item.checking) {
+					item.checking = true;
+					void inspect(item);
+				}
+			} else if (item.status === 'ready' || item.status === 'failed') startItem(pool, item, format, options);
 		}
 		showSummary();
 	}
 
-	function startItem(workers: ConverterPool, item: Item, format: ImageFormat, options: ConvertOptions): void {
+	function startItem(workers: ConverterPool, item: Item, format: Target, options: ConvertOptions): void {
 		item.status = 'waiting';
 		item.error = null;
-		const job = workers.convert(item.file, options, () => {
+		const job = workers.convert(item.source ?? item.file, options, () => {
 			item.status = 'converting';
 			showItem(item);
 			showSummary();
@@ -206,6 +257,10 @@ export function mountConverter(root: HTMLElement): void {
 		release(item);
 		item.row.remove();
 		items.splice(items.indexOf(item), 1);
+		if (!items.length && tool === 'svg') {
+			targetSelect.value = 'svg';
+			showQuality(true);
+		}
 		showSummary();
 	}
 
@@ -229,7 +284,7 @@ export function mountConverter(root: HTMLElement): void {
 			const names = uniqueNames(converted.map((file) => file.name));
 			const lastModified = new Date();
 			const archive = await downloadZip(converted.map((file, index) => ({ name: names[index], input: file.blob, lastModified }))).blob();
-			save(archive, 'converted-images.zip');
+			save(archive, media ? 'converted-media.zip' : 'converted-images.zip');
 		} catch {
 			summary.textContent = 'The ZIP file could not be created. Download the files one at a time.';
 		} finally {
@@ -237,6 +292,11 @@ export function mountConverter(root: HTMLElement): void {
 		}
 	}
 
+	mountImport(need<HTMLFormElement>(root, '[data-import]'), need(root, '[data-import-status]'), addFiles);
+	for (const field of [width, detail, precision]) field.addEventListener('input', optionsChanged);
+	window.addEventListener('paste', event => {
+		if (event.clipboardData?.files.length) addFiles(event.clipboardData.files);
+	});
 	pick.addEventListener('click', () => input.click());
 	input.addEventListener('change', () => {
 		addFiles(input.files ?? []);

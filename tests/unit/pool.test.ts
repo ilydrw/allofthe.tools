@@ -220,3 +220,15 @@ test('an idle worker that fails is dropped, and one that speaks out of turn is n
 	workers[2]?.succeed();
 	await third.result;
 });
+
+test('cancelling a long media job immediately starts the next file on a clean worker', async () => {
+	const { pool, workers } = setUp(1);
+	const first = pool.convert(file(), { target: 'webm', quality: 80 });
+	const second = pool.convert(file(), options);
+	pool.cancel(first.id);
+	await assert.rejects(first.result, { code: 'cancelled' });
+	assert.equal(workers[0]?.stopped, true);
+	assert.equal(workers[1]?.current.id, second.id);
+	workers[1]?.succeed();
+	await second.result;
+});

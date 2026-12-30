@@ -24,8 +24,11 @@
     "@fontsource-variable/inter": "^6.0.1",
     "@jsquash/avif": "^2.1.1",
     "@jsquash/webp": "^1.5.0",
+    "@mediabunny/mp3-encoder": "^1.66.8",
     "astro": "^7.5.5",
-    "client-zip": "^2.6.0"
+    "client-zip": "^2.6.0",
+    "mediabunny": "^1.66.8",
+    "vtracer-wasm": "^0.1.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

@@ -5,7 +5,7 @@
  * To add a format, add it here and teach src/lib/convert/engine.ts to read or write it.
  */
 
-export type ImageFormatId = 'png' | 'jpeg' | 'webp' | 'avif' | 'gif' | 'bmp';
+export type ImageFormatId = 'png' | 'jpeg' | 'webp' | 'avif' | 'gif' | 'bmp' | 'ico';
 
 export interface ImageFormat {
 	id: ImageFormatId;
@@ -101,6 +101,11 @@ export const imageFormats: readonly ImageFormat[] = [
 		defaultQuality: null,
 		transparency: false,
 		summary: 'BMP stores pixels without compressing them, so its files are very large.',
+	},
+	{
+		id: 'ico', label: 'ICO', slug: 'ico', mime: 'image/x-icon', extensions: ['ico'],
+		input: false, output: true, defaultQuality: null, transparency: true,
+		summary: 'ICO stores seven icon sizes from 16 to 256 pixels for Windows and browser favicons.',
 	},
 ];
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright-core';
@@ -20,7 +21,7 @@ let server;
 let browser;
 
 before(async () => {
-	server = await serve(new URL('../../dist', import.meta.url).pathname);
+	server = await serve(fileURLToPath(new URL('../../dist', import.meta.url)));
 	browser = await chromium.launch({
 		...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
 		// Containers give Chrome a tiny /dev/shm, which it otherwise uses for decoded images.
@@ -206,7 +207,9 @@ for (const target of ['png', 'jpeg', 'webp', 'avif']) {
 		}
 		// A codec is fetched only when its format is asked for.
 		const codecs = requested.filter((path) => path.endsWith('.wasm'));
-		assert.equal(codecs.length, target === 'png' || target === 'jpeg' ? 0 : 1, `codecs loaded for ${target}: ${codecs}`);
+		// Parallel workers each load their own instance of the same encoder.
+		assert.ok(codecs.length <= await page.evaluate(() => Math.max(1, Math.min(4, Math.floor(navigator.hardwareConcurrency / 2)))));
+		assert.equal(new Set(codecs).size, target === 'png' || target === 'jpeg' ? 0 : 1, `codecs loaded for ${target}: ${codecs}`);
 		assert.deepEqual(problems, []);
 		await close();
 	});
@@ -245,10 +248,12 @@ test('the quality setting reaches every lossy encoder', { timeout: TEST_TIMEOUT_
 	const noise = await noisePng();
 	for (const target of ['jpeg', 'webp', 'avif']) {
 		const { page, problems, close } = await open('/image-converter');
+		await page.setInputFiles('[data-input]', [noise]);
 		await page.selectOption('[data-target]', target);
 
 		await setQuality(page, 90);
-		await convert(page, [noise]);
+		await page.click('[data-convert]');
+		await page.waitForSelector('[data-download]:visible');
 		const fine = (await download(page, 0)).buffer.length;
 
 		// Changing an option sends the file back to "ready", so Convert runs it again.
@@ -347,5 +352,63 @@ test('files can be dropped anywhere on the page, removed one at a time, or clear
 	assert.equal(await page.locator('[data-clear]').isHidden(), true);
 	assert.equal(await page.locator('[data-convert]').isDisabled(), true);
 	assert.deepEqual(problems, []);
+	await close();
+});
+
+test('detects a mislabeled PNG and exports seven padded ICO frames', async () => {
+	const { page, close } = await open('/image-converter');
+	assert.equal(await page.isHidden('[data-target]'), true);
+	const [png] = await twoToneInEveryFormat();
+	await convert(page, [{...png, name: 'logo.jpg', mimeType: 'image/jpeg'}], 'ico');
+	assert.match((await rows(page))[0].detail, /^PNG/);
+	const {name, buffer} = await download(page, 0);
+	assert.equal(name, 'logo.ico');
+	assert.deepEqual([...buffer.subarray(0,6)], [0,0,1,0,7,0]);
+	for (const [i, size] of [16,24,32,48,64,128,256].entries()) {
+		const index = 6 + i * 16;
+		assert.equal(buffer[index] || 256, size);
+		const offset = buffer.readUInt32LE(index + 12);
+		const frame = await inspect(buffer.subarray(offset, offset + buffer.readUInt32LE(index + 8)));
+		assert.deepEqual([frame.format, frame.width, frame.height], ['png', size, size]);
+		assert.equal(frame.pixel(0,0)[3], 0);
+		assert.equal(frame.pixel(size / 2, size / 2)[3], 255);
+	}
+	await close();
+});
+
+test('traces actual vector paths and reads the saved SVG back into PNG', async () => {
+	const { page, close } = await open('/svg-converter');
+	const [png] = await twoToneInEveryFormat();
+	await convert(page, [png], 'svg');
+	const vector = await download(page, 0);
+	assert.match(vector.buffer.toString(), /<path/);
+	await page.click('[data-clear]');
+	await convert(page, [{...vector, mimeType:'image/svg+xml'}], 'png');
+	const image = await inspect((await download(page,0)).buffer);
+	assert.deepEqual([image.width, image.height], [48,32]);
+	await close();
+});
+
+test('audio is converted locally from WAV to MP3 and back', async () => {
+	const { page, close, problems } = await open('/audio-converter');
+	const buffer = Buffer.alloc(44 + 44100);
+	buffer.write('RIFF');
+	buffer.writeUInt32LE(buffer.length - 8, 4);
+	buffer.write('WAVEfmt ', 8);
+	buffer.writeUInt32LE(16, 16);
+	buffer.writeUInt16LE(1, 20);
+	buffer.writeUInt16LE(1, 22);
+	buffer.writeUInt32LE(44100, 24);
+	buffer.writeUInt32LE(88200, 28);
+	buffer.writeUInt16LE(2, 32);
+	buffer.writeUInt16LE(16, 34);
+	buffer.write('data', 36);
+	buffer.writeUInt32LE(buffer.length - 44, 40);
+	await convert(page, [{buffer, name:'sample.wav', mimeType:'audio/wav'}], 'mp3');
+	assert.equal((await rows(page))[0].status, 'done', problems.join(' '));
+	const saved = await download(page, 0);
+	await page.click('[data-clear]');
+	await convert(page, [{...saved, mimeType:'audio/mpeg'}], 'wav');
+	assert.equal((await download(page,0)).buffer.toString('ascii', 8,12), 'WAVE');
 	await close();
 });

@@ -1,7 +1,7 @@
 import { findOutputFormat, type ImageFormat } from '../formats.ts';
 import { SNIFF_BYTES, sniffImageFormat, type SniffedFormat } from '../sniff.ts';
 import { ConvertError } from './errors.ts';
-import type { ConvertedImage, ConvertOptions } from './protocol.ts';
+import type { ConvertedFile, ConvertOptions } from './protocol.ts';
 
 /**
  * Converts one image. Runs inside a worker: decoding and encoding a large photo takes long
@@ -16,17 +16,26 @@ import type { ConvertedImage, ConvertOptions } from './protocol.ts';
 /** Chrome's limit on a canvas's area, the highest of any browser. Nothing larger can be drawn anywhere. */
 const MAX_PIXELS = 268_435_456;
 
-export async function convertImage(file: Blob, options: ConvertOptions): Promise<ConvertedImage> {
+export async function convertImage(file: Blob, options: ConvertOptions): Promise<ConvertedFile> {
 	const target = findOutputFormat(options.target);
-	if (!target) throw new ConvertError('encode-failed');
 	if (file.size === 0) throw new ConvertError('empty');
 
 	const source = sniffImageFormat(new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer()));
 	const bitmap = await decode(file, source);
 	try {
-		const { width, height } = bitmap;
+		if (options.target === 'svg') {
+			const { trace } = await import('./trace.ts');
+			return { blob: await trace(bitmap, options.precision ?? 5, options.detail ?? 3) };
+		}
+		if (!target) throw new ConvertError('encode-failed');
+		if (target.id === 'ico') {
+			const { icon } = await import('./icon.ts');
+			return { blob: await icon(bitmap) };
+		}
+		const width = Math.min(options.maxWidth || bitmap.width, bitmap.width);
+		const height = Math.max(1, Math.round(width * bitmap.height / bitmap.width));
 		if (width * height > MAX_PIXELS) throw new ConvertError('too-large');
-		const blob = await encode(bitmap, target, clampQuality(options.quality, target));
+		const blob = await encode(bitmap, target, clampQuality(options.quality, target), width, height);
 		return { blob, width, height };
 	} finally {
 		// A decoded photo is four bytes a pixel. Waiting for garbage collection would keep
@@ -45,8 +54,7 @@ async function decode(file: Blob, source: SniffedFormat | null): Promise<ImageBi
 	}
 }
 
-async function encode(bitmap: ImageBitmap, target: ImageFormat, quality: number): Promise<Blob> {
-	const { width, height } = bitmap;
+async function encode(bitmap: ImageBitmap, target: ImageFormat, quality: number, width: number, height: number): Promise<Blob> {
 	let canvas: OffscreenCanvas;
 	let context: OffscreenCanvasRenderingContext2D | null;
 	try {
@@ -63,7 +71,7 @@ async function encode(bitmap: ImageBitmap, target: ImageFormat, quality: number)
 		context.fillStyle = '#ffffff';
 		context.fillRect(0, 0, width, height);
 	}
-	context.drawImage(bitmap, 0, 0);
+	context.drawImage(bitmap, 0, 0, width, height);
 
 	try {
 		switch (target.id) {

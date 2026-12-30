@@ -1,3 +1,4 @@
+import { isMedia } from '../services.ts';
 import { convertImage } from './engine.ts';
 import { ConvertError } from './errors.ts';
 import type { ConvertRequest, ConvertResponse } from './protocol.ts';
@@ -17,9 +18,12 @@ scope.addEventListener('message', (event) => {
 async function respond({ id, file, options }: ConvertRequest): Promise<void> {
 	let response: ConvertResponse;
 	try {
-		response = { id, ok: true, ...(await convertImage(file, options)) };
+		const result = isMedia(options.target)
+			? await (await import('./media.ts')).transcode(file, options.target)
+			: await convertImage(file, options);
+		response = { id, ok: true, ...result };
 	} catch (error) {
-		response = { id, ok: false, code: error instanceof ConvertError ? error.code : 'encode-failed' };
+		response = { id, ok: false, code: error instanceof ConvertError ? error.code : isMedia(options.target) ? 'media' : 'encode-failed' };
 	}
 	scope.postMessage(response);
 }

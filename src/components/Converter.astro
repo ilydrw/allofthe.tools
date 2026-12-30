@@ -1,28 +1,41 @@
 ---
-import { inputAccept, inputFormats, outputFormats, type ImageFormatId } from '../lib/formats.ts';
+import { tools } from '../lib/services.ts';
+import type { Service } from '../config/site.ts';
+import { type ImageFormatId } from '../lib/formats.ts';
 
 interface Props {
 	/** The format the converter starts on. A conversion page passes its own. */
 	target?: ImageFormatId;
+	service?: Service;
 }
 
-const { target = 'jpeg' } = Astro.props;
-const readable = inputFormats.map((format) => format.label);
+const { target, service = 'image' } = Astro.props;
+const { accept, hint, outputs } = tools[service];
 ---
 
-<section class="bench" data-converter aria-label="Converter">
+<section class="bench" data-converter={service} data-preset={target} aria-label="Converter">
 	<div class="bench__drop" data-drop>
-		<p class="bench__prompt">Drop images here</p>
+		<p class="bench__prompt">Drop files here</p>
 		<button type="button" class="button button--action" data-pick>Choose files</button>
-		<input type="file" data-input multiple accept={inputAccept} hidden />
-		<p class="bench__hint">{readable.slice(0, -1).join(', ')} or {readable.at(-1)}. Files stay on this device.</p>
+		<input type="file" aria-label="Choose files" data-input multiple accept={accept} hidden />
+		<p class="bench__hint">{hint}. Local files stay on your device.</p>
+		<details class="import">
+			<summary>Import from a link</summary>
+			<form data-import>
+				<input type="url" aria-label="Direct HTTPS file link" placeholder="https://..." required maxlength="2048" autocomplete="off" />
+				<button class="button">Import</button>
+			</form>
+			<small>Our server fetches the linked file without saving it. Direct HTTPS links only, up to 50 MB.</small>
+			<p role="status" data-import-status></p>
+		</details>
 	</div>
 
-	<div class="bench__options">
+	<ul class="bench__list" data-list></ul>
+	<div class="bench__options" hidden={!target}>
 		<label class="field">
 			Convert to
 			<select data-target>
-				{outputFormats.map((format) => <option value={format.id} selected={format.id === target}>{format.label}</option>)}
+				{outputs.map((format) => <option value={format.id} selected={format.id === (target ?? (service === 'image' ? 'jpeg' : outputs[0]?.id))}>{format.label}</option>)}
 			</select>
 		</label>
 		<label class="field" data-quality-field>
@@ -30,18 +43,22 @@ const readable = inputFormats.map((format) => format.label);
 			<input type="range" data-quality min="1" max="100" step="1" />
 			<output data-quality-value></output>
 		</label>
+		<label class="field" data-resize hidden>Max width <input type="number" min="1" max="32768" placeholder="Original" aria-label="Maximum width in pixels" /> px</label>
+		<div class="trace" hidden>
+			<label class="field">Color precision <input data-precision type="range" min="1" max="8" value="5" /></label>
+			<label class="field">Detail <input data-detail-level type="range" min="1" max="5" value="3" /></label>
+		</div>
+		<small data-note></small>
 	</div>
 
-	<ul class="bench__list" data-list></ul>
-
-	<div class="bench__footer">
+	<div class="bench__footer" hidden>
 		<button type="button" class="button button--action" data-convert disabled>Convert</button>
 		<button type="button" class="button" data-download-all hidden>Download all (.zip)</button>
 		<button type="button" class="button" data-clear hidden>Clear list</button>
 		<p class="bench__status" data-summary role="status"></p>
 	</div>
 
-	<p class="bench__message" data-unsupported hidden>This browser cannot convert images here. Use a current version of Chrome, Edge, Firefox or Safari.</p>
+	<p class="bench__message" data-unsupported hidden>This browser cannot convert files here. Use a current version of Chrome, Edge, Firefox or Safari.</p>
 	<noscript>
 		<p class="bench__message">The converter needs JavaScript, because the conversion runs in your browser instead of on a server.</p>
 	</noscript>

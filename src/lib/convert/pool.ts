@@ -1,5 +1,6 @@
+import { isMedia } from '../services.ts';
 import { ConvertError } from './errors.ts';
-import type { ConvertedImage, ConvertOptions, ConvertRequest, ConvertResponse } from './protocol.ts';
+import type { ConvertedFile, ConvertOptions, ConvertRequest, ConvertResponse } from './protocol.ts';
 
 /**
  * The part of a worker the pool needs. src/lib/convert/browser-worker.ts wraps a real Worker in
@@ -14,14 +15,14 @@ export interface PoolWorker {
 
 export interface ConvertJob {
 	id: number;
-	result: Promise<ConvertedImage>;
+	result: Promise<ConvertedFile>;
 }
 
 interface Job {
 	id: number;
 	request: ConvertRequest;
 	onStart: (() => void) | undefined;
-	resolve(image: ConvertedImage): void;
+	resolve(image: ConvertedFile): void;
 	reject(error: ConvertError): void;
 }
 
@@ -53,7 +54,7 @@ export class ConverterPool {
 	/** onStart runs when a worker takes the job, which may be long after it was queued. */
 	convert(file: Blob, options: ConvertOptions, onStart?: () => void): ConvertJob {
 		const id = this.#nextId++;
-		const result = new Promise<ConvertedImage>((resolve, reject) => {
+		const result = new Promise<ConvertedFile>((resolve, reject) => {
 			this.#queue.push({ id, request: { id, file, options }, onStart, resolve, reject });
 		});
 		this.#dispatch();
@@ -61,9 +62,8 @@ export class ConverterPool {
 	}
 
 	/**
-	 * Gives up on a job, whose result then rejects with 'cancelled'. A conversion that has
-	 * started cannot be interrupted, so its worker stays busy until it finishes and the result
-	 * is thrown away.
+	 * Gives up on a job, whose result then rejects with 'cancelled'. Short image jobs finish in
+	 * the existing worker so the next file can reuse its initialized codecs.
 	 */
 	cancel(id: number): void {
 		const queued = this.#queue.findIndex((job) => job.id === id);
@@ -74,7 +74,15 @@ export class ConverterPool {
 		}
 		for (const [worker, job] of this.#busy) {
 			if (job?.id === id) {
-				this.#busy.set(worker, null);
+				// Video encodes and tracing can take minutes. Release their working memory immediately.
+				const target = job.request.options.target;
+				if (isMedia(target) || target === 'svg') {
+					this.#busy.delete(worker);
+					worker.stop();
+					this.#dispatch();
+				} else {
+					this.#busy.set(worker, null);
+				}
 				job.reject(new ConvertError('cancelled'));
 				return;
 			}

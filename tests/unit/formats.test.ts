@@ -42,7 +42,7 @@ test('the file picker is offered every readable format by type and by extension'
 test('there is one conversion for every readable format and every other writable one', () => {
 	const expected = inputFormats.length * outputFormats.length - inputFormats.filter((format) => format.output).length;
 	assert.equal(conversions.length, expected);
-	assert.equal(conversions.length, 20);
+	assert.equal(findConversion('png-to-ico')?.target.id, 'ico');
 	for (const { source, target } of conversions) {
 		assert.ok(source.input, `${source.id} must be readable`);
 		assert.ok(target.output, `${target.id} must be writable`);

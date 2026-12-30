@@ -1,6 +1,6 @@
 # AllOfThe.Tools: product and architecture spec
 
-Updated 2026-12-29. Milestone 1 is built and tested. Nothing is deployed yet.
+Implementation update, 2026-12-30. All four services share a file picker, detection, conversion queue and ZIP downloads. Image export includes seven-size ICO, resizing and same-format compression. SVG input renders in image mode. Audio and video use Mediabunny with a local MP3 encoder and browser codecs. SVG tracing uses VTracer with detail and color precision controls. The sections below preserve the original design and milestone 1 limitations for reference. Import accepts direct HTTPS files up to 50 MB, with 10 requests per minute per visitor per Cloudflare location. Both domains are managed through the dashboard.
 
 ## What it is
 
@@ -74,7 +74,7 @@ page (src/scripts/converter.ts)
 
 **Tests:** 31 unit tests (format list, conversion pages, sniffing, file names, the pool with stand-in workers) and 15 browser tests. The browser tests convert every readable format to every writable one and check the results with an independent decoder: format, dimensions and colours. They also cover transparency, photos taken sideways, the quality setting, unreadable and empty files, the ZIP, dropping, removing and clearing, the theme switch and its memory, and that every page loads in Inter without errors under the production headers.
 
-## Milestone 2: import from a link (next)
+## Milestone 2: import from a link
 
 Every converter gets a field: paste a link to a file and it is added to the list as if it had been dropped.
 
@@ -106,7 +106,7 @@ Every converter gets a field: paste a link to a file and it is added to the list
 
 **Wording on the site:** "Files you choose from your device are never uploaded. A link you import is fetched by our server, which passes the file to your browser and keeps nothing."
 
-## Later milestones
+## Original roadmap
 
 3. **Audio converter.** Mediabunny (WebCodecs, hardware accelerated, MPL-2.0) first, ffmpeg.wasm for formats it does not cover. Same registry, pool and page template.
 4. **Photo to SVG.** A WebAssembly tracer (vtracer), with controls for colour count and detail.

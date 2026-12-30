@@ -1,8 +1,8 @@
 # allofthe.tools
 
-File converters that run in the visitor's browser. Files are converted on their device and never uploaded.
+File converters that run in the visitor's browser. Image, audio, video and SVG conversions run locally. Only a direct link submitted for import goes to the server.
 
-Built with [Astro](https://astro.build). Every page is static and the site is hosted on Cloudflare Workers as static assets, with no server code. What is built, what comes next and the decisions still open are in [docs/spec.md](docs/spec.md).
+Built with [Astro](https://astro.build). Cloudflare serves static Astro pages and runs the import Worker for direct links. What is built, what comes next and the decisions still open are in [docs/spec.md](docs/spec.md).
 
 ## Develop
 
@@ -33,7 +33,7 @@ The browser tests use the Chrome installed on the machine. Set `CHROME_PATH` to 
 | `src/scripts/converter.ts` | The converter on the page: the file list, the options and the buttons. |
 | `src/components/Converter.astro` | The converter's markup. |
 | `src/pages/[conversion].astro` | The template every conversion page is built from. |
-| `src/config/site.ts` | The site's name and the tools the home page lists as not built yet. |
+| `src/config/site.ts` | Navigation and the home page service list. |
 | `src/styles/global.css` | All styling: the white and black themes, type and every component. |
 | `src/scripts/theme.ts`, `src/scripts/theme-boot.js` | The switch between white and black, and the small script that applies a saved choice before the page is drawn. |
 | `src/assets/brand/` | The logo's two drawings: the mark and the name as outlines. Everything else is built from them. |
@@ -41,7 +41,7 @@ The browser tests use the Chrome installed on the machine. Set `CHROME_PATH` to 
 | `public/_headers` | Response headers for production, including the Content-Security-Policy. |
 | `tests/unit/` | Tests for the format list, sniffing, file names and the worker pool. |
 | `tests/browser/` | Tests that convert real images in Chrome under the production headers. |
-| `wrangler.jsonc` | Cloudflare deployment settings. |
+| `wrangler.jsonc` | Cloudflare assets, import endpoint and rate limit. |
 
 ## Common changes
 
@@ -51,7 +51,9 @@ The browser tests use the Chrome installed on the machine. Set `CHROME_PATH` to 
 
 **Change an error message.** All of them are in `describeError()` in `src/lib/convert/errors.ts`.
 
-**Mark a planned tool as built.** Remove it from `planned` in `src/config/site.ts` and link its page from `src/pages/index.astro` and the header in `src/layouts/Base.astro`.
+**Add a service.** Register it in `src/config/site.ts`, define targets in `src/lib/services.ts` and implement the encoder in `src/lib/convert/`. The common page is `src/pages/[service]-converter.astro`. Exercise new targets with actual files and verify their bytes.
+
+**Import files.** Use `npm run build` followed by `npx wrangler dev` to test the Worker locally. Astro preview alone serves static pages. Only public HTTPS file URLs are accepted. A 50 MB streaming limit and a per-visitor rate limit apply.
 
 **Add a script, font or request from another site.** The Content-Security-Policy in `public/_headers` blocks all of them, on purpose: it is what guarantees a page cannot send a visitor's files anywhere. Cross-origin isolation (the two `Cross-Origin-` headers) additionally blocks anything that has not opted in to being embedded. Read "Open decisions" in `docs/spec.md` first. The browser tests run under these headers, so a rule that breaks the converter fails `npm run qa`.
 
@@ -67,8 +69,4 @@ The browser tests use the Chrome installed on the machine. Set `CHROME_PATH` to 
 npm run deploy   # builds, then runs `wrangler deploy`
 ```
 
-The first run asks you to log in to Cloudflare and publishes the site at a `workers.dev` address. To serve it from allofthe.tools, add the domain to the Cloudflare account and uncomment `routes` in `wrangler.jsonc`.
-
-Alternatively, connect the repository to [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) with `npm run build` as the build command and `npx wrangler deploy` as the deploy command.
-
-Cloudflare limits each file to 25 MiB. The largest file in the build is the AVIF encoder at 3.5 MB.
+Production uses Workers Builds on main with `npm run build` followed by `npx wrangler deploy`. Both custom domains are managed in Cloudflare. The import service uses the ASSETS and IMPORT_LIMIT bindings in wrangler.jsonc.

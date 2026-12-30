@@ -2,7 +2,8 @@
 import '@fontsource-variable/inter/opsz.css';
 import '../styles/global.css';
 import Logo from '../components/Logo.astro';
-import { site } from '../config/site.ts';
+import S3 from '../assets/brand/s3.svg';
+import { services, site } from '../config/site.ts';
 // Imported as an address, not as code: it has to run before the page is drawn, and scripts
 // Astro bundles are always deferred.
 import themeBoot from '../scripts/theme-boot.js?url';
@@ -43,7 +44,9 @@ const canonical = new URL(path, Astro.site).href;
 		<header class="masthead">
 			<Logo />
 			<nav class="masthead__tools" aria-label="Tools">
-				<a href="/image-converter" aria-current={path === '/image-converter' ? 'page' : undefined}>Image converter</a>
+				{services.map(({ id, name }) => (
+					<a href={`/${id}-converter`} aria-current={path === `/${id}-converter` || (id === 'image' && path.includes('-to-')) ? 'page' : undefined}>{name}</a>
+				))}
 				<button type="button" class="switch" role="switch" aria-checked="false" aria-label="Dark mode" data-theme-switch></button>
 			</nav>
 		</header>
@@ -51,7 +54,10 @@ const canonical = new URL(path, Astro.site).href;
 			<slot />
 		</main>
 		<footer class="colophon">
-			<p>Files are converted on your device. They are never uploaded.</p>
+			<a class="maker" href="https://sovereignsystemssolutions.com/">
+				<S3 width="30" height="30" aria-hidden="true" /> An S3 product
+			</a>
+			<p>&copy; {new Date().getUTCFullYear()} Sovereign Systems &amp; Solutions LLC</p>
 		</footer>
 	</body>
 </html>
