@@ -1,0 +1,61 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Converter from '../components/Converter.astro';
+import Base from '../layouts/Base.astro';
+import { conversionNotes, conversions, type Conversion } from '../lib/conversions.ts';
+
+// One page per conversion in src/lib/conversions.ts: /png-to-jpg, /jpg-to-webp and so on.
+export const getStaticPaths = (() =>
+	conversions.map((conversion) => ({
+		params: { conversion: conversion.slug },
+		props: { conversion },
+	}))) satisfies GetStaticPaths;
+
+interface Props {
+	conversion: Conversion;
+}
+
+const { conversion } = Astro.props;
+const { source, target } = conversion;
+const related = conversions.filter(
+	(other) => other.slug !== conversion.slug && (other.source.id === source.id || other.target.id === target.id),
+);
+---
+
+<Base
+	title={`${source.label} to ${target.label} converter`}
+	description={`Convert ${source.label} images to ${target.label} in your browser. Files are converted on your device and never uploaded.`}
+>
+	<h1 class="nameplate">{source.label} to {target.label}</h1>
+	<p class="lede">
+		Convert {source.label} images to {target.label}. The conversion runs in your browser, so nothing is uploaded.
+	</p>
+
+	<Converter target={target.id} />
+
+	<section class="section" aria-labelledby="changes">
+		<h2 class="section__title" id="changes">What changes from {source.label} to {target.label}</h2>
+		<ul class="notes">
+			{conversionNotes(conversion).map((note) => <li>{note}</li>)}
+		</ul>
+		<div class="prose">
+			<p>{source.summary}</p>
+			<p>{target.summary}</p>
+		</div>
+	</section>
+
+	<section class="section" aria-labelledby="related">
+		<h2 class="section__title" id="related">More conversions</h2>
+		<ul class="tags">
+			{
+				related.map((other) => (
+					<li>
+						<a class="tag" href={`/${other.slug}`}>
+							{other.source.label} to {other.target.label}
+						</a>
+					</li>
+				))
+			}
+		</ul>
+	</section>
+</Base>

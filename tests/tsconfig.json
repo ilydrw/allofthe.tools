@@ -1,0 +1,9 @@
+{
+	// The unit tests run in Node, so they need Node's types. They are kept out of the site's own
+	// tsconfig so those types (and Node's version of setTimeout) never reach browser code.
+	"extends": "../tsconfig.json",
+	"include": ["./unit/**/*"],
+	"compilerOptions": {
+		"types": ["node"]
+	}
+}

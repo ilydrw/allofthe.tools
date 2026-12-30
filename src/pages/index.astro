@@ -1,0 +1,49 @@
+---
+import { site } from '../config/site.ts';
+import Base from '../layouts/Base.astro';
+import { conversions } from '../lib/conversions.ts';
+import { inputFormats } from '../lib/formats.ts';
+
+const shelves = inputFormats.map((source) => ({
+	source,
+	conversions: conversions.filter((conversion) => conversion.source.id === source.id),
+}));
+---
+
+<Base
+	title="Convert files in your browser"
+	description="Convert images between PNG, JPG, WebP and AVIF in your browser. Files are converted on your device and never uploaded."
+>
+	<h1 class="nameplate">All of the tools.</h1>
+	<p class="lede">Convert files in your browser. Nothing is uploaded: the work is done on your device.</p>
+
+	<section class="section" aria-labelledby="images">
+		<h2 class="section__title" id="images">Images</h2>
+		<p class="section__note">Pick a conversion, or open the <a href="/image-converter">image converter</a> and choose there.</p>
+		<div class="shelves">
+			{
+				shelves.map((shelf) => (
+					<div class="shelf">
+						<h3 class="shelf__label">{shelf.source.label}</h3>
+						<ul class="tags">
+							{shelf.conversions.map((conversion) => (
+								<li>
+									<a class="tag" href={`/${conversion.slug}`}>
+										{conversion.source.label} to {conversion.target.label}
+									</a>
+								</li>
+							))}
+						</ul>
+					</div>
+				))
+			}
+		</div>
+	</section>
+
+	<section class="section" aria-labelledby="planned">
+		<h2 class="section__title" id="planned">Not built yet</h2>
+		<ul class="tags">
+			{site.planned.map((tool) => <li class="tag tag--outline">{tool}</li>)}
+		</ul>
+	</section>
+</Base>

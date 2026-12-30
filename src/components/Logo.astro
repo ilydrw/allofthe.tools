@@ -1,0 +1,18 @@
+---
+import Mark from '../assets/brand/mark.svg';
+import { site } from '../config/site.ts';
+
+/**
+ * The logo as it appears in the header: the mark, then the name as real text.
+ *
+ * The mark is a wrench whose ring end is an asterisk, the sign for "all of them": both halves of
+ * AllOfThe.Tools in one shape. It is drawn once, in src/assets/brand/mark.svg, and takes the colour
+ * of the text around it, so it inverts with the theme. `npm run icons` builds the favicon and the
+ * files in public/brand from the same drawing.
+ */
+---
+
+<a class="logo" href="/">
+	<Mark class="logo__mark" aria-hidden="true" />
+	{site.name}
+</a>

@@ -1,0 +1,15 @@
+// Cloudflare Workers configuration: https://developers.cloudflare.com/workers/static-assets/
+//
+// The site is static files only. There is no Worker script until "import from a link" adds one
+// (docs/spec.md, milestone 2).
+{
+	"name": "allofthe-tools",
+	"compatibility_date": "2026-12-29",
+	"assets": {
+		"directory": "./dist",
+		// Unknown addresses get dist/404.html with a 404 status.
+		"not_found_handling": "404-page"
+	}
+	// Once allofthe.tools is a zone on the Cloudflare account, serve the site from it by adding:
+	// "routes": [{ "pattern": "allofthe.tools", "custom_domain": true }]
+}

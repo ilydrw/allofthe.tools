@@ -1,0 +1,612 @@
+/*
+ * Monochrome: white with black text, or black with white text once a visitor switches (the
+ * toggle is src/scripts/theme.ts). There is no colour anywhere. Things that would usually be
+ * coloured are shown by inverting, by weight, and by the small square that marks each file's
+ * state. Corners are square, like the full stop in the logo. Type is Inter throughout.
+ *
+ * Nothing here uses an inline style or a style attribute: the Content-Security-Policy in
+ * public/_headers allows neither.
+ */
+
+:root {
+	--bg: #fff;
+	--fg: #000;
+	/* The only two values that are not black or white: secondary text and hairlines. */
+	--muted: #5e5e5e;
+	--line: #dcdcdc;
+
+	--font: 'Inter Variable', system-ui, sans-serif;
+	--border: 1.5px;
+
+	--gutter: clamp(1rem, 4vw, 3rem);
+	--page: 68rem;
+	--measure: 60ch;
+
+	/* Native controls (the format menu, the slider, scrollbars) follow the theme too. */
+	color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+	--bg: #000;
+	--fg: #fff;
+	--muted: #a3a3a3;
+	--line: #303030;
+
+	color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+/* Without this the hidden attribute loses to any display rule below. */
+[hidden] {
+	display: none !important;
+}
+
+html {
+	background: var(--bg);
+	color: var(--fg);
+	font: 400 1rem/1.55 var(--font);
+	/* Inter redraws itself for large sizes: tighter and finer in headings, sturdier in small text. */
+	font-optical-sizing: auto;
+	-webkit-font-smoothing: antialiased;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+body {
+	display: flex;
+	flex-direction: column;
+	min-height: 100dvh;
+	margin: 0;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+	margin: 0;
+}
+
+ul {
+	padding: 0;
+	list-style: none;
+}
+
+a {
+	color: inherit;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+}
+
+a:hover {
+	text-decoration-thickness: 2px;
+}
+
+::selection {
+	background: var(--fg);
+	color: var(--bg);
+}
+
+:focus-visible {
+	outline: 2px solid var(--fg);
+	outline-offset: 3px;
+}
+
+/* Page frame */
+
+.masthead {
+	display: flex;
+	/* On the narrowest phones the link and the switch drop below the logo instead of overflowing. */
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem 1rem;
+	padding: 1rem var(--gutter);
+	border-bottom: 1px solid var(--line);
+}
+
+.logo {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 1.125rem;
+	font-weight: 700;
+	letter-spacing: -0.035em;
+	text-decoration: none;
+}
+
+.logo__mark {
+	flex: none;
+	width: 1.5rem;
+	height: 1.5rem;
+}
+
+.masthead__tools {
+	display: flex;
+	align-items: center;
+	gap: clamp(1rem, 3vw, 1.75rem);
+	font-size: 0.9375rem;
+	font-weight: 500;
+}
+
+.masthead__tools a {
+	text-decoration: none;
+}
+
+.masthead__tools a:hover,
+.masthead__tools a[aria-current='page'] {
+	text-decoration: underline;
+}
+
+/*
+ * The theme switch: a square knob in a square track. It is drawn from the theme itself, not from
+ * the button's state, so it is already in the right place when the page first appears.
+ */
+.switch {
+	appearance: none;
+	position: relative;
+	flex: none;
+	width: 2.75rem;
+	height: 1.5rem;
+	padding: 0;
+	border: var(--border) solid var(--fg);
+	border-radius: 0;
+	background: var(--bg);
+	cursor: pointer;
+}
+
+.switch::before {
+	content: '';
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: calc(1.5rem - 9px);
+	height: calc(1.5rem - 9px);
+	background: var(--fg);
+	transition: transform 0.18s ease;
+}
+
+:root[data-theme='dark'] .switch::before {
+	transform: translateX(1.25rem);
+}
+
+/* A larger area to tap than the switch's 24 pixels of height. */
+.switch::after {
+	content: '';
+	position: absolute;
+	inset: -0.7rem -0.3rem;
+}
+
+.page {
+	flex: 1;
+	width: 100%;
+	max-width: var(--page);
+	margin-inline: auto;
+	padding: clamp(2.5rem, 7vw, 5.5rem) var(--gutter) 6rem;
+}
+
+.colophon {
+	padding: 1.5rem var(--gutter) 2rem;
+	border-top: 1px solid var(--line);
+	color: var(--muted);
+	font-size: 0.875rem;
+}
+
+/* Headings and text */
+
+.nameplate {
+	font-size: clamp(2.75rem, 0.9rem + 8.2vw, 6.75rem);
+	font-weight: 700;
+	line-height: 0.95;
+	letter-spacing: -0.045em;
+	text-wrap: balance;
+}
+
+.lede {
+	max-width: 34em;
+	margin-top: 1.5rem;
+	font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+	line-height: 1.45;
+	letter-spacing: -0.012em;
+}
+
+.section {
+	margin-top: clamp(3.5rem, 8vw, 6rem);
+}
+
+.section__title {
+	font-size: 1.5rem;
+	font-weight: 650;
+	line-height: 1.15;
+	letter-spacing: -0.028em;
+}
+
+.section__note {
+	max-width: var(--measure);
+	margin-top: 0.5rem;
+	color: var(--muted);
+}
+
+.prose {
+	max-width: var(--measure);
+	margin-top: 1.5rem;
+}
+
+.prose > * + * {
+	margin-top: 0.9rem;
+}
+
+.notes {
+	max-width: var(--measure);
+	margin-top: 1.25rem;
+}
+
+.notes li {
+	position: relative;
+	padding-left: 1.35rem;
+}
+
+.notes li + li {
+	margin-top: 0.6rem;
+}
+
+.notes li::before {
+	content: '';
+	position: absolute;
+	top: 0.62em;
+	left: 0;
+	width: 0.4rem;
+	height: 0.4rem;
+	background: var(--fg);
+}
+
+.glossary {
+	display: grid;
+	gap: 1.25rem;
+	max-width: var(--measure);
+	margin: 1.5rem 0 0;
+}
+
+.glossary dt {
+	font-size: 1.0625rem;
+	font-weight: 650;
+	letter-spacing: -0.015em;
+}
+
+.glossary dd {
+	margin: 0.15rem 0 0;
+}
+
+/* Buttons: the main action is solid, the rest are outlined, and hovering inverts either. */
+
+.button {
+	appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 2.75rem;
+	padding: 0.5rem 1.15rem;
+	border: var(--border) solid var(--fg);
+	border-radius: 0;
+	background: var(--bg);
+	color: var(--fg);
+	font: 600 0.9375rem/1.2 var(--font);
+	letter-spacing: -0.01em;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.button:hover,
+.button--action {
+	background: var(--fg);
+	color: var(--bg);
+}
+
+.button--action:hover {
+	background: var(--bg);
+	color: var(--fg);
+}
+
+.button--small {
+	min-height: 2.25rem;
+	padding: 0.3rem 0.85rem;
+	font-size: 0.875rem;
+}
+
+.button:disabled {
+	opacity: 0.3;
+	pointer-events: none;
+}
+
+.textbutton {
+	appearance: none;
+	min-height: 2.25rem;
+	padding: 0.3rem 0;
+	border: 0;
+	background: none;
+	color: var(--muted);
+	font: 500 0.875rem/1.2 var(--font);
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+	cursor: pointer;
+}
+
+.textbutton:hover {
+	color: var(--fg);
+}
+
+/* The converter */
+
+.bench {
+	margin-top: clamp(2rem, 5vw, 3rem);
+	border: var(--border) solid var(--fg);
+}
+
+.bench__drop {
+	display: grid;
+	justify-items: start;
+	gap: 0.9rem;
+	padding: clamp(1.5rem, 5vw, 3.25rem);
+}
+
+/* Files held over the page: the drop area inverts, and so does everything in it. */
+.bench__drop[data-dragging] {
+	background: var(--fg);
+	color: var(--bg);
+}
+
+.bench__drop[data-dragging] .bench__hint {
+	color: inherit;
+}
+
+.bench__drop[data-dragging] .button {
+	border-color: var(--bg);
+	background: var(--bg);
+	color: var(--fg);
+}
+
+.bench__prompt {
+	font-size: clamp(1.5rem, 1rem + 2vw, 2.25rem);
+	font-weight: 650;
+	line-height: 1.05;
+	letter-spacing: -0.035em;
+}
+
+.bench__hint {
+	color: var(--muted);
+	font-size: 0.875rem;
+}
+
+.bench__options {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem 2.5rem;
+	padding: 1rem;
+	border-top: 1px solid var(--line);
+}
+
+.field {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	font-size: 0.9375rem;
+	font-weight: 500;
+}
+
+.field select {
+	min-height: 2.5rem;
+	padding: 0.3rem 0.6rem;
+	border: var(--border) solid var(--fg);
+	border-radius: 0;
+	background: var(--bg);
+	color: var(--fg);
+	font: 600 0.9375rem/1.2 var(--font);
+}
+
+.field input[type='range'] {
+	width: min(14rem, 38vw);
+	accent-color: var(--fg);
+}
+
+.field output {
+	min-width: 3ch;
+	font-variant-numeric: tabular-nums;
+}
+
+.row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.1rem 0.9rem;
+	padding: 0.85rem 1rem;
+	border-top: 1px solid var(--line);
+}
+
+/*
+ * The square at the start of each row says where its file stands without colour: outlined when
+ * ready, dashed while it waits its turn, filling while it converts, solid when done, and struck
+ * through when it failed. The words beside it say the same thing.
+ */
+.row__mark {
+	grid-row: 1 / span 2;
+	width: 0.75rem;
+	height: 0.75rem;
+	border: var(--border) solid var(--fg);
+}
+
+.row[data-status='waiting'] .row__mark {
+	border-style: dashed;
+}
+
+.row[data-status='converting'] .row__mark {
+	background: linear-gradient(var(--fg), var(--fg)) left / 0 100% no-repeat;
+	animation: fill 0.9s ease-in-out infinite;
+}
+
+@keyframes fill {
+	to {
+		background-size: 100% 100%;
+	}
+}
+
+.row[data-status='done'] .row__mark {
+	background: var(--fg);
+}
+
+.row[data-status='failed'] .row__mark {
+	background: linear-gradient(to top right, transparent calc(50% - 0.75px), var(--fg) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px));
+}
+
+.row__name {
+	grid-column: 2;
+	overflow: hidden;
+	font-weight: 550;
+	letter-spacing: -0.01em;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.row__detail {
+	grid-column: 2;
+	color: var(--muted);
+	font-size: 0.875rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.row[data-status='done'] .row__detail {
+	color: var(--fg);
+}
+
+.row[data-status='failed'] .row__detail {
+	color: var(--fg);
+	font-weight: 550;
+}
+
+.row__actions {
+	display: flex;
+	grid-row: 1 / span 2;
+	grid-column: 3;
+	align-items: center;
+	gap: 0.9rem;
+}
+
+.bench__footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem 1rem;
+	padding: 1rem;
+	border-top: 1px solid var(--line);
+}
+
+.bench__status {
+	margin-left: auto;
+	color: var(--muted);
+	font-size: 0.875rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.bench__message {
+	padding: 1rem;
+	border-top: 1px solid var(--line);
+	font-weight: 550;
+}
+
+/* Tags: a tool that exists is a box you can press, one that does not is a dashed outline. */
+
+.shelves {
+	margin-top: 1.5rem;
+	border-bottom: 1px solid var(--line);
+}
+
+.shelf {
+	display: grid;
+	grid-template-columns: 5rem minmax(0, 1fr);
+	align-items: center;
+	gap: 0.5rem 1rem;
+	padding: 0.9rem 0;
+	border-top: 1px solid var(--line);
+}
+
+.shelf__label {
+	font-size: 1.25rem;
+	font-weight: 700;
+	letter-spacing: -0.03em;
+}
+
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.section > .tags {
+	margin-top: 1.5rem;
+}
+
+.tag {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.25rem;
+	padding: 0.25rem 0.8rem;
+	border: var(--border) solid var(--fg);
+	font-size: 0.9375rem;
+	font-weight: 550;
+	letter-spacing: -0.01em;
+	text-decoration: none;
+}
+
+a.tag:hover {
+	background: var(--fg);
+	color: var(--bg);
+}
+
+.tag--outline {
+	border: var(--border) dashed var(--muted);
+	color: var(--muted);
+	font-weight: 450;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.switch::before {
+		transition: none;
+	}
+
+	/* Half full and still: converting, without the movement. */
+	.row[data-status='converting'] .row__mark {
+		background-size: 50% 100%;
+		animation: none;
+	}
+}
+
+@media (max-width: 34rem) {
+	.shelf {
+		grid-template-columns: 1fr;
+	}
+
+	.row {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+
+	.row__mark {
+		grid-row: 1;
+	}
+
+	.row__actions {
+		grid-row: auto;
+		grid-column: 2;
+		margin-top: 0.4rem;
+	}
+
+	.bench__status {
+		width: 100%;
+		margin-left: 0;
+	}
+}

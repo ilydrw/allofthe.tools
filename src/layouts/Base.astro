@@ -1,0 +1,64 @@
+---
+import '@fontsource-variable/inter/opsz.css';
+import '../styles/global.css';
+import Logo from '../components/Logo.astro';
+import { site } from '../config/site.ts';
+// Imported as an address, not as code: it has to run before the page is drawn, and scripts
+// Astro bundles are always deferred.
+import themeBoot from '../scripts/theme-boot.js?url';
+
+interface Props {
+	/** Shown in the browser tab and in search results, followed by the site's name. */
+	title: string;
+	description: string;
+}
+
+const { title, description } = Astro.props;
+
+if (!Astro.site) throw new Error('Set `site` in astro.config.mjs: page addresses are built from it.');
+// The page's address as visitors see it: no .html, no trailing slash.
+const path = Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '/').replace(/(.)\/$/, '$1');
+const canonical = new URL(path, Astro.site).href;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#ffffff" />
+		<script is:inline src={themeBoot}></script>
+		<title>{title} | {site.name}</title>
+		<meta name="description" content={description} />
+		<link rel="canonical" href={canonical} />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<meta property="og:site_name" content={site.name} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={canonical} />
+	</head>
+	<body>
+		<header class="masthead">
+			<Logo />
+			<nav class="masthead__tools" aria-label="Tools">
+				<a href="/image-converter" aria-current={path === '/image-converter' ? 'page' : undefined}>Image converter</a>
+				<button type="button" class="switch" role="switch" aria-checked="false" aria-label="Dark mode" data-theme-switch></button>
+			</nav>
+		</header>
+		<main class="page">
+			<slot />
+		</main>
+		<footer class="colophon">
+			<p>Files are converted on your device. They are never uploaded.</p>
+		</footer>
+	</body>
+</html>
+
+<script>
+	import { mountThemeSwitch } from '../scripts/theme.ts';
+
+	const control = document.querySelector<HTMLButtonElement>('[data-theme-switch]');
+	if (control) mountThemeSwitch(control);
+</script>

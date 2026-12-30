@@ -1,0 +1,34 @@
+---
+import Converter from '../components/Converter.astro';
+import Base from '../layouts/Base.astro';
+import { inputFormats, outputFormats } from '../lib/formats.ts';
+
+/** "PNG, JPG and WebP" */
+const listed = (labels: string[], joiner: string): string => `${labels.slice(0, -1).join(', ')} ${joiner} ${labels.at(-1)}`;
+const readable = listed(inputFormats.map((format) => format.label), 'and');
+const writable = listed(outputFormats.map((format) => format.label), 'or');
+---
+
+<Base
+	title="Image converter"
+	description={`Convert ${readable} images to ${writable} in your browser. Files are converted on your device and never uploaded.`}
+>
+	<h1 class="nameplate">Image converter</h1>
+	<p class="lede">Convert {readable} images to {writable}. The conversion runs in your browser, so nothing is uploaded.</p>
+
+	<Converter />
+
+	<section class="section" aria-labelledby="formats">
+		<h2 class="section__title" id="formats">Which format to choose</h2>
+		<dl class="glossary">
+			{
+				outputFormats.map((format) => (
+					<div>
+						<dt>{format.label}</dt>
+						<dd>{format.summary}</dd>
+					</div>
+				))
+			}
+		</dl>
+	</section>
+</Base>

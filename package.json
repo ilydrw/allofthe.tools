@@ -1,0 +1,37 @@
+{
+  "name": "allofthe-tools",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "AllOfThe.Tools: file converters that run in the browser (allofthe.tools).",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "node --test \"tests/unit/*.test.ts\"",
+    "test:browser": "node --test \"tests/browser/*.test.mjs\"",
+    "qa": "astro check && tsc -p tests && npm run build && node scripts/check-internal-links.mjs && npm run test:browser",
+    "deploy": "npm run build && npx wrangler@latest deploy",
+    "check:tests": "tsc -p tests",
+    "icons": "node scripts/generate-icons.mjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.8",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@jsquash/avif": "^2.1.1",
+    "@jsquash/webp": "^1.5.0",
+    "astro": "^7.5.5",
+    "client-zip": "^2.6.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^22.20.8",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6",
+    "typescript": "^6.0.3"
+  }
+}

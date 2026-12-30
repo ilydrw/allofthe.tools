@@ -1,0 +1,66 @@
+---
+import { inputAccept, inputFormats, outputFormats, type ImageFormatId } from '../lib/formats.ts';
+
+interface Props {
+	/** The format the converter starts on. A conversion page passes its own. */
+	target?: ImageFormatId;
+}
+
+const { target = 'jpeg' } = Astro.props;
+const readable = inputFormats.map((format) => format.label);
+---
+
+<section class="bench" data-converter aria-label="Converter">
+	<div class="bench__drop" data-drop>
+		<p class="bench__prompt">Drop images here</p>
+		<button type="button" class="button button--action" data-pick>Choose files</button>
+		<input type="file" data-input multiple accept={inputAccept} hidden />
+		<p class="bench__hint">{readable.slice(0, -1).join(', ')} or {readable.at(-1)}. Files stay on this device.</p>
+	</div>
+
+	<div class="bench__options">
+		<label class="field">
+			Convert to
+			<select data-target>
+				{outputFormats.map((format) => <option value={format.id} selected={format.id === target}>{format.label}</option>)}
+			</select>
+		</label>
+		<label class="field" data-quality-field>
+			Quality
+			<input type="range" data-quality min="1" max="100" step="1" />
+			<output data-quality-value></output>
+		</label>
+	</div>
+
+	<ul class="bench__list" data-list></ul>
+
+	<div class="bench__footer">
+		<button type="button" class="button button--action" data-convert disabled>Convert</button>
+		<button type="button" class="button" data-download-all hidden>Download all (.zip)</button>
+		<button type="button" class="button" data-clear hidden>Clear list</button>
+		<p class="bench__status" data-summary role="status"></p>
+	</div>
+
+	<p class="bench__message" data-unsupported hidden>This browser cannot convert images here. Use a current version of Chrome, Edge, Firefox or Safari.</p>
+	<noscript>
+		<p class="bench__message">The converter needs JavaScript, because the conversion runs in your browser instead of on a server.</p>
+	</noscript>
+
+	<template data-row>
+		<li class="row">
+			<span class="row__mark" aria-hidden="true"></span>
+			<p class="row__name" data-name></p>
+			<p class="row__detail" data-detail></p>
+			<div class="row__actions">
+				<a class="button button--action button--small" data-download hidden>Download</a>
+				<button type="button" class="textbutton" data-remove>Remove</button>
+			</div>
+		</li>
+	</template>
+</section>
+
+<script>
+	import { mountConverter } from '../scripts/converter.ts';
+
+	for (const root of document.querySelectorAll<HTMLElement>('[data-converter]')) mountConverter(root);
+</script>
