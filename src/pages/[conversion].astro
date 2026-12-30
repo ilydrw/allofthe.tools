@@ -2,39 +2,37 @@
 import type { GetStaticPaths } from 'astro';
 import Converter from '../components/Converter.astro';
 import Base from '../layouts/Base.astro';
-import { conversionNotes, conversions, type Conversion } from '../lib/conversions.ts';
+import { conversionPages, type ConversionPage } from '../lib/pages.ts';
 
-// One page per conversion in src/lib/conversions.ts: /png-to-jpg, /jpg-to-webp and so on.
-export const getStaticPaths = (() =>
-	conversions.map((conversion) => ({
-		params: { conversion: conversion.slug },
-		props: { conversion },
-	}))) satisfies GetStaticPaths;
+// One page per conversion in src/lib/conversions.ts and src/lib/media-formats.ts: /png-to-jpg, /mp4-to-mp3 and so on.
+// The list lives in its own file because Astro runs getStaticPaths apart from the rest of this one.
+export const getStaticPaths = (() => conversionPages.map((page) => ({ params: { conversion: page.slug }, props: { page } }))) satisfies GetStaticPaths;
 
 interface Props {
-	conversion: Conversion;
+	page: ConversionPage;
 }
 
-const { conversion } = Astro.props;
-const { source, target } = conversion;
-const related = conversions.filter(
-	(other) => other.slug !== conversion.slug && (other.source.id === source.id || other.target.id === target.id),
+const { page } = Astro.props;
+const { source, target } = page;
+const related = conversionPages.filter(
+	(other) => other.slug !== page.slug && other.service === page.service && (other.source.id === source.id || other.target.id === target.id),
 );
 ---
 
 <Base
 	title={`${source.label} to ${target.label} converter`}
-	description={`Convert ${source.label} images to ${target.label} in your browser. Files are converted on your device and never uploaded.`}
+	description={`Convert ${page.subject} to ${target.label} in your browser. Files are converted on your device and never uploaded.`}
+	service={page.service}
 >
 	<h1 class="nameplate">{source.label} to {target.label}</h1>
-	<Converter target={target.id} />
+	<Converter service={page.service} target={page.preset} />
 
 	<details class="formats">
 		<summary>Format details and related conversions</summary>
 	<section class="section" aria-labelledby="changes">
 		<h2 class="section__title" id="changes">What changes from {source.label} to {target.label}</h2>
 		<ul class="notes">
-			{conversionNotes(conversion).map((note) => <li>{note}</li>)}
+			{page.notes.map((note) => <li>{note}</li>)}
 		</ul>
 		<div class="prose">
 			<p>{source.summary}</p>

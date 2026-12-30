@@ -98,7 +98,7 @@ async function download(page, rowIndex) {
 }
 
 test('pages load cleanly under the production headers', { timeout: TEST_TIMEOUT_MS }, async () => {
-	for (const path of ['/', '/image-converter', '/png-to-webp']) {
+	for (const path of ['/', '/image-converter', '/png-to-webp', '/mp4-to-mp3', '/webm-to-mp4', '/licenses']) {
 		const { page, problems, close } = await open(path);
 		// The stylesheet and the typeface arriving proves the page's own files pass the Content-Security-Policy.
 		assert.deepEqual(await colours(page), { background: 'rgb(255, 255, 255)', text: 'rgb(0, 0, 0)' }, `${path} is white with black text`);
@@ -413,7 +413,7 @@ test('audio is converted locally from WAV to MP3 and back', async () => {
 	await close();
 });
 
-/** A two-second tone as a WAV file. */
+/** A half-second tone as a WAV file. */
 function toneWav() {
 	const samples = 22050;
 	const buffer = Buffer.alloc(44 + samples * 2);
@@ -501,6 +501,68 @@ test('an SVG is drawn at the width asked for, not enlarged from its own size', {
 	const largest = 6 + 6 * 16;
 	const offset = buffer.readUInt32LE(largest + 12);
 	sharp(await inspect(buffer.subarray(offset, offset + buffer.readUInt32LE(largest + 8))), 256);
+	assert.deepEqual(problems, []);
+	await close();
+});
+
+test('an audio or video conversion page shows its own tool, set to its own format', async () => {
+	for (const [path, tool, target, current] of [['/mp4-to-mp3', 'audio', 'mp3', 'Audio'], ['/webm-to-mp4', 'video', 'mp4', 'Video'], ['/png-to-jpg', 'image', 'jpeg', 'Image']]) {
+		const { page, problems, close } = await open(path);
+		assert.equal(await page.getAttribute('[data-converter]', 'data-converter'), tool, path);
+		assert.equal(await page.inputValue('[data-target]'), target, path);
+		assert.deepEqual(await page.locator('.masthead [aria-current="page"]').allTextContents(), [current], path);
+		assert.deepEqual(problems, []);
+		await close();
+	}
+});
+
+test('the bitrate setting reaches the audio encoders, and Auto copies sound that already fits', { timeout: TEST_TIMEOUT_MS }, async () => {
+	const sizes = {};
+	for (const target of ['mp3', 'm4a', 'ogg']) {
+		const { page, problems, close } = await open('/audio-converter');
+		await page.setInputFiles('[data-input]', [toneWav()]);
+		await page.selectOption('[data-target]', target);
+		const rates = await page.locator('[data-bitrate] option').evaluateAll((options) => options.map((option) => Number(option.value)));
+		assert.equal(rates[0], 0, 'Auto comes first');
+		const [low, high] = [rates[1], rates.at(-1)];
+		const converted = async (rate) => {
+			await page.selectOption('[data-bitrate]', String(rate));
+			await page.click('[data-convert]');
+			await page.waitForSelector('[data-download]:visible');
+			return download(page, 0);
+		};
+		const small = await converted(low);
+		const large = await converted(high);
+		// The tone lasts half a second, so a file is its bitrate times that, plus the container.
+		assert.ok(small.buffer.length < (low * 1000) / 8 / 2 * 1.5 + 2500, `${target} at ${low} kbit/s is ${small.buffer.length} bytes`);
+		assert.ok(large.buffer.length > small.buffer.length * 1.4, `${target}: ${high} kbit/s (${large.buffer.length}) is larger than ${low} kbit/s (${small.buffer.length})`);
+		sizes[target] = small;
+		assert.deepEqual(problems, []);
+		await close();
+	}
+
+	// Already an MP3: Auto hands it back untouched instead of encoding it again at 192 kbit/s.
+	const { page, problems, close } = await open('/audio-converter');
+	await convert(page, [{ ...sizes.mp3, mimeType: 'audio/mpeg' }], 'mp3');
+	assert.equal(await page.inputValue('[data-bitrate]'), '0');
+	const copy = await download(page, 0);
+	assert.ok(Math.abs(copy.buffer.length - sizes.mp3.buffer.length) < 600, `copied MP3 is ${copy.buffer.length} bytes, the original ${sizes.mp3.buffer.length}`);
+	// WAV has no bitrate.
+	await page.selectOption('[data-target]', 'wav');
+	assert.equal(await page.isHidden('[data-bitrate-field]'), true);
+	assert.deepEqual(problems, []);
+	await close();
+});
+
+test('MKV keeps H.264 and AAC as they are instead of encoding the sound again', { timeout: TEST_TIMEOUT_MS }, async () => {
+	const clip = { buffer: await readFile(new URL('./fixtures/clip.mp4', import.meta.url)), name: 'clip.mp4', mimeType: 'video/mp4' };
+	const { page, problems, close } = await open('/video-converter');
+	await convert(page, [clip], 'mkv');
+	assert.equal((await rows(page))[0].status, 'done', `${(await rows(page))[0].detail} ${problems.join(' ')}`);
+	const { name, buffer } = await download(page, 0);
+	assert.equal(name, 'clip.mkv');
+	for (const codec of ['V_MPEG4/ISO/AVC', 'A_AAC']) assert.ok(buffer.includes(codec), `has a ${codec} track`);
+	assert.ok(!buffer.includes('A_OPUS'), 'the sound was not re-encoded as Opus');
 	assert.deepEqual(problems, []);
 	await close();
 });

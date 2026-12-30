@@ -19,7 +19,7 @@ async function respond({ id, file, options }: ConvertRequest): Promise<void> {
 	let response: ConvertResponse;
 	try {
 		const result = isMedia(options.target)
-			? await (await import('./media.ts')).transcode(file, options.target)
+			? await (await import('./media.ts')).transcode(file, options.target, options.bitrate)
 			: await convertImage(file, options);
 		response = { id, ok: true, ...result };
 	} catch (error) {

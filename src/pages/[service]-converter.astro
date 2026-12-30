@@ -3,19 +3,21 @@ import { services } from '../config/site.ts';
 import Converter from '../components/Converter.astro';
 import Base from '../layouts/Base.astro';
 import { conversions } from '../lib/conversions.ts';
+import { mediaConversions } from '../lib/media-formats.ts';
 
 export function getStaticPaths() {
 	return services.map(service => ({ params: { service: service.id }, props: { service } }));
 }
 interface Props { service: typeof services[number] }
 const { id, name, hint } = Astro.props.service;
+const browse = id === 'image' ? conversions : mediaConversions.filter((conversion) => conversion.service === id);
 ---
 <Base title={`${name} converter`} description={`${hint}. Convert in your browser. Local files stay on your device.`}>
 	<h1 class="nameplate">{name} converter</h1>
 	<Converter service={id} />
-	{id === 'image' && <details class="formats">
-		<summary>Browse image conversions</summary>
-		<ul class="tags">{conversions.map(({slug, source, target}) =>
+	{browse.length > 0 && <details class="formats">
+		<summary>Browse {name.toLowerCase()} conversions</summary>
+		<ul class="tags">{browse.map(({slug, source, target}) =>
 			<li><a class="tag" href={`/${slug}`}>{source.label} to {target.label}</a></li>)}</ul>
 	</details>}
 </Base>

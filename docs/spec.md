@@ -9,7 +9,7 @@ A site of file tools at allofthe.tools, for people who today go to a different s
 ## Principles
 
 1. **Files are converted on the visitor's device.** Nothing a visitor chooses from their device is sent anywhere. The Content-Security-Policy enforces this (`connect-src 'self'`), so it holds even if a dependency misbehaves. The one exception is by design and visible to the visitor: importing from a link sends the link, never a file, through a server.
-2. **One list drives everything.** Image formats live in `src/lib/formats.ts`, the tools and their outputs in `src/lib/services.ts` and `src/config/site.ts`. Pages, options, links and copy are derived from them.
+2. **One list drives everything.** Image formats live in `src/lib/formats.ts`, sound and video formats in `src/lib/media-formats.ts`, and the tools in `src/config/site.ts`. Pages, options, links and copy are derived from them.
 3. **Every page is static.** Server code exists only where a browser cannot do the job. Today that is one endpoint, `/api/import`.
 4. **Say what is lost.** Each conversion states what it costs: transparency, detail, animation, metadata.
 5. **Nothing counts as working until a test converts a real file in a real browser** under the production response headers.
@@ -25,6 +25,7 @@ A site of file tools at allofthe.tools, for people who today go to a different s
 | 2026-12-29 | The look is monochrome, clean and modern: Inter for all text, white with black text by default, and a switch that makes it black with white text. The logo is a wrench whose ring end is an asterisk, the sign for "all of them". |
 | 2026-12-30 | MP4, MOV and M4A are always written as H.264 video and AAC sound, because people convert to those formats to play a file somewhere that expects exactly that. Other codecs are re-encoded, never copied in. |
 | 2026-12-30 | An SVG is drawn at the size the conversion asks for, not at its own size and then enlarged. |
+| 2026-12-30 | Sound that is already in a codec the new file can hold is copied, not encoded again, unless a bitrate is chosen. Anything else is written at 192 kbit/s for MP3, 160 for M4A and 128 for Ogg. |
 
 ## What is built
 
@@ -35,7 +36,7 @@ A site of file tools at allofthe.tools, for people who today go to a different s
 | `/video-converter` | MP4, WebM, MOV, MKV | MP4, WebM, MOV, MKV |
 | `/svg-converter` | The image formats above | SVG (traced), and the image formats above from an SVG |
 
-There is also the home page, one page for each of the 26 image conversions (`/png-to-jpg`, `/webp-to-ico`, …), a not-found page, a sitemap and `robots.txt`. Audio, video and SVG have no per-conversion pages yet.
+There is also the home page, a page for each of the 70 conversions (26 for images such as `/png-to-jpg`, 32 for audio such as `/mp4-to-mp3`, 12 for video such as `/webm-to-mp4`), `/licenses`, a not-found page, a sitemap and `robots.txt`. Each conversion page shows its tool set to its format and says what the conversion costs.
 
 **Every tool:**
 
@@ -50,7 +51,7 @@ There is also the home page, one page for each of the 26 image conversions (`/pn
 
 **SVG:** tracing uses VTracer with controls for colour precision and detail, on the image scaled to at most 1,600 pixels. Going the other way, an SVG is drawn at the width that is set (up to 8,192 pixels), at its own size when none is set, and at 256 pixels for an ICO. An SVG is only ever opened as an image, where it can run no script and load nothing.
 
-**Audio and video:** Mediabunny, which uses the browser's own codecs (WebCodecs). MP3 is written by a WebAssembly build of LAME. AAC is written by the browser where it can and by a WebAssembly encoder where it cannot (Chrome on Linux, for one). Tracks already in the right codec are copied, not re-encoded.
+**Audio and video:** Mediabunny, which uses the browser's own codecs (WebCodecs). MP3 is written by a WebAssembly build of LAME. AAC is written by the browser where it can and by a WebAssembly encoder where it cannot (Chrome on Linux, for one). Tracks already in the right codec are copied, not re-encoded, even when that moves them by a few hundredths of a second. MP3, M4A and Ogg have a bitrate setting; choosing one always encodes again.
 
 **The look:**
 
@@ -89,8 +90,7 @@ Paste a link to a file and it is added to the list as if it had been dropped.
 
 - **Only Chrome has been tested** (automated, headless). Firefox and Safari must be checked by hand. Audio and video need WebCodecs, and which codecs a browser can read and write varies.
 - Audio and video are converted in memory, so a file's size is limited by the device. There is no progress display, and a conversion that has started cannot be interrupted.
-- There is no bitrate or quality setting for audio or video. MP3 comes out at about 320 kbit/s, so an MP3 made from a small file is often larger than the file.
-- MKV output re-encodes AAC sound as Opus, even though it could be copied.
+- Video has no quality setting. M4A stops at 192 kbit/s, the most the AAC encoders built into browsers accept.
 - Converted images carry no metadata. The camera, date and location recorded in a photo are dropped, and so is its colour profile: wide-gamut images come out as sRGB.
 - Only the first frame of an animated GIF, WebP or AVIF is converted.
 - The largest image is whatever the browser's canvas allows, which is smaller on phones.
@@ -102,9 +102,9 @@ Paste a link to a file and it is added to the list as if it had been dropped.
 In rough order of value:
 
 1. The manual Firefox and Safari pass, then state which browsers are supported.
-2. A page per conversion for audio and video (`/mp4-to-mp3`, `/wav-to-mp3`, `/webm-to-mp4`), as images have. These are the pages people search for.
-3. A quality setting for audio and video, and progress while converting.
-4. The legal and licence pages under "Open decisions".
+2. Progress while converting audio and video, and a way to stop.
+3. A quality setting for video.
+4. The legal pages under "Open decisions".
 5. HEIC and TIFF input everywhere; a "compress" tool; an option to keep metadata.
 6. Adapters for sources whose terms allow downloading.
 
@@ -117,7 +117,7 @@ In rough order of value:
 
 ## Quality gates
 
-`npm test` runs the unit tests: formats, conversion pages, sniffing, file names, the pool with stand-in workers, and the import rules. `npm run qa` type-checks the site and the tests, builds, checks that every internal link resolves, and runs the browser tests, which convert real images, sound and video in Chrome and check the results. CI runs both on every push and pull request.
+`npm test` runs the unit tests: image and media formats, conversion pages, sniffing, file names, the pool with stand-in workers, and the import rules. `npm run qa` type-checks the site and the tests, builds, checks that every internal link resolves, and runs the browser tests, which convert real images, sound and video in Chrome and check the results. CI runs both on every push and pull request.
 
 The import endpoint has unit tests for its rules but no automated test against a running Worker.
 
@@ -127,6 +127,6 @@ These are the owner's to make.
 
 1. **How the site earns money.** The Content-Security-Policy blocks every third-party script, and cross-origin isolation blocks anything that has not opted in to being embedded. Ad and analytics scripts fail both. The choices are: no third-party scripts (donations, a paid tier, or first-party analytics only); loosen the policy on pages without a converter and keep it on pages with one; or drop isolation site-wide and accept a slower AVIF encoder. Settle it before adding any script. Cloudflare's own Web Analytics script is the first case: Cloudflare adds it to every page by default, the policy blocks it, and so it records nothing. Turn it off in Cloudflare or allow it in `public/_headers`.
 2. **Legal pages.** A privacy policy and terms of use, including acceptable use for imports. Whether importing calls for a registered copyright agent and a takedown procedure is a question for a lawyer.
-3. **Licence notices.** The site redistributes: the image codecs (jSquash, Apache-2.0, wrapping libwebp and libavif); Mediabunny and its MP3 and AAC encoders (MPL-2.0, wrapping LAME and FFmpeg's libavcodec, both LGPL); VTracer; client-zip (MIT); and the Inter typeface (OFL-1.1). The LGPL parts are the ones with conditions worth reading. Add a page with the notices.
+3. **Licence notices.** `/licenses` lists what the site redistributes, with each licence's text taken from the package itself: the image codecs (jSquash, Apache-2.0, wrapping libwebp, libavif and libaom); Mediabunny and its MP3 and AAC encoders (MPL-2.0, wrapping LAME and FFmpeg's libavcodec, both LGPL); VTracer (MIT); client-zip (MIT); and the Inter typeface (OFL-1.1). Whether that page meets every condition of the LGPL for the two encoders is a question for a lawyer.
 4. **Import limits.** The size cap, and whether plain `http` links are ever accepted.
 5. **The domain's settings.** Whether plain `http` and `www` redirect to `https://allofthe.tools` is set in Cloudflare, not in this repository.

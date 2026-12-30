@@ -3,7 +3,7 @@ import { ConvertError, describeError } from '../lib/convert/errors.ts';
 import { ConverterPool, poolSize } from '../lib/convert/pool.ts';
 import type { ConvertOptions } from '../lib/convert/protocol.ts';
 import { convertedName, describeSizeChange, formatBytes, uniqueNames } from '../lib/filenames.ts';
-import { tools, type Target } from '../lib/services.ts';
+import { defaultBitrate, isMedia, tools, type Target } from '../lib/services.ts';
 import { services } from '../config/site.ts';
 import { drawSvg, inspectFile, mountImport } from './intake.ts';
 
@@ -75,6 +75,8 @@ export function mountConverter(root: HTMLElement): void {
 	const detail = need<HTMLInputElement>(root, '[data-detail-level]');
 	const precision = need<HTMLInputElement>(root, '[data-precision]');
 	const note = need<HTMLElement>(root, '[data-note]');
+	const bitrateField = need<HTMLElement>(root, '[data-bitrate-field]');
+	const bitrate = need<HTMLSelectElement>(root, '[data-bitrate]');
 	const items: Item[] = [];
 	// Started with the first conversion, so a visitor who only reads the page starts no workers.
 	let pool: ConverterPool | null = null;
@@ -87,7 +89,10 @@ export function mountConverter(root: HTMLElement): void {
 
 	/** Shows the quality control only for formats that have one. */
 	function showQuality(useDefault: boolean): void {
-		const { defaultQuality, id } = target();
+		const { defaultQuality, id, bitrates = [] } = target();
+		bitrateField.hidden = bitrates.length === 0;
+		// Each format has its own list, so the choice does not carry over from one to the next.
+		if (useDefault) bitrate.replaceChildren(new Option('Auto', '0'), ...bitrates.map(rate => new Option(`${rate} kbit/s`, String(rate))));
 		need<HTMLElement>(root, '.trace').hidden = id !== 'svg';
 		need<HTMLElement>(root, '[data-resize]').hidden = media || id === 'svg' || id === 'ico';
 		showNote();
@@ -98,11 +103,20 @@ export function mountConverter(root: HTMLElement): void {
 
 	function showNote(): void {
 		const { id } = target();
-		note.textContent = media ? 'MP4, MOV and M4A are written as H.264 and AAC, which play almost everywhere. Other codecs depend on your browser.'
+		note.textContent = media ? mediaNote(id)
 			: id === 'ico' ? 'Seven sizes from 16 to 256 px. Transparent padding preserves proportions.'
 			: id === 'svg' ? 'Traces the first frame at up to 1,600 px.'
 			: items.some(item => item.svg) ? 'An SVG is drawn at the width you set, or at its own size if you set none. Image metadata is removed.'
 			: 'First frame only. Image metadata is removed.';
+	}
+
+	function mediaNote(id: Target['id']): string {
+		if (!isMedia(id)) return '';
+		const usual = defaultBitrate(id) / 1000;
+		if (usual) return `Auto keeps sound that is already in this format as it is, and writes anything else at ${usual} kbit/s.`;
+		if (id === 'wav') return 'WAV is not compressed, so its files are large.';
+		if (id === 'mp4' || id === 'mov') return 'Written as H.264 video and AAC sound, which play almost everywhere.';
+		return 'Video and sound are copied where the format allows. Otherwise the codecs depend on your browser.';
 	}
 
 	function addFiles(files: Iterable<File>): void {
@@ -203,7 +217,7 @@ export function mountConverter(root: HTMLElement): void {
 		pool ??= new ConverterPool(createBrowserWorker, tool === 'image' ? poolSize(navigator.hardwareConcurrency) : 1);
 		const format = target();
 		const options: ConvertOptions = { target: format.id, quality: Number(quality.value),
-			maxWidth: Number(width.value), detail: Number(detail.value), precision: Number(precision.value) };
+			maxWidth: Number(width.value), bitrate: Number(bitrate.value) * 1000, detail: Number(detail.value), precision: Number(precision.value) };
 		for (const item of items) {
 			if (!item.source) {
 				if (!item.checking) {
@@ -354,6 +368,7 @@ export function mountConverter(root: HTMLElement): void {
 	});
 	quality.addEventListener('input', () => showQuality(false));
 	quality.addEventListener('change', optionsChanged);
+	bitrate.addEventListener('change', optionsChanged);
 
 	convert.addEventListener('click', start);
 	downloadAll.addEventListener('click', () => void saveAll());

@@ -8,6 +8,8 @@ export interface ConvertOptions {
 	precision?: number;
 	detail?: number;
 	maxWidth?: number;
+	/** Bits a second for the sound of an audio file. 0 or absent keeps the original where it can. */
+	bitrate?: number;
 	/** 1 to 100. Ignored by formats without a quality setting. */
 	quality: number;
 }
