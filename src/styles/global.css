@@ -662,3 +662,21 @@ summary { cursor: pointer; font-size: .925rem; text-decoration: underline; text-
 	.tools { margin-top: 2rem; }
 	.tool { padding-block: 1.5rem; }
 }
+
+/* The licenses page. */
+.page:has(.notice) { max-width: 56rem; }
+.page:has(.notice) h1 { font-size: clamp(2.1rem, 6vw, 4rem); }
+.notice { margin-top: clamp(2rem, 5vw, 3rem); }
+.notice small { color: var(--muted); font-size: .875rem; font-weight: 400; letter-spacing: 0; }
+.license { margin-top: .75rem; }
+.license pre {
+	max-height: 24rem;
+	margin-top: .75rem;
+	padding: 1rem;
+	overflow: auto;
+	border: 1px solid var(--line);
+	font-size: .8125rem;
+	line-height: 1.5;
+	white-space: pre-wrap;
+}
+.colophon p a { color: inherit; }

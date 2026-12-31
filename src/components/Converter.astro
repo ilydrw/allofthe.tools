@@ -1,11 +1,10 @@
 ---
-import { tools } from '../lib/services.ts';
+import { tools, type Target } from '../lib/services.ts';
 import type { Service } from '../config/site.ts';
-import { type ImageFormatId } from '../lib/formats.ts';
 
 interface Props {
 	/** The format the converter starts on. A conversion page passes its own. */
-	target?: ImageFormatId;
+	target?: Target['id'];
 	service?: Service;
 }
 
@@ -42,6 +41,10 @@ const { accept, hint, outputs } = tools[service];
 			Quality
 			<input type="range" data-quality min="1" max="100" step="1" />
 			<output data-quality-value></output>
+		</label>
+		<label class="field" data-bitrate-field hidden>
+			Bitrate
+			<select data-bitrate></select>
 		</label>
 		<label class="field" data-resize hidden>Max width <input type="number" min="1" max="32768" placeholder="Original" aria-label="Maximum width in pixels" /> px</label>
 		<div class="trace" hidden>

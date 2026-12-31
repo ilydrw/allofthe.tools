@@ -34,6 +34,8 @@ The browser tests use the Chrome installed on the machine. Set `CHROME_PATH` to 
 | `src/components/Converter.astro` | The converter's markup. |
 | `src/pages/[conversion].astro` | The template every conversion page is built from. |
 | `src/config/site.ts` | Navigation and the home page service list. |
+| `src/lib/media-formats.ts` | The sound and video formats, their bitrates and their conversion pages. |
+| `src/pages/licenses.astro` | The open-source notices, read from the packages themselves. Add an entry when a dependency is sent to browsers. |
 | `src/styles/global.css` | All styling: the white and black themes, type and every component. |
 | `src/scripts/theme.ts`, `src/scripts/theme-boot.js` | The switch between white and black, and the small script that applies a saved choice before the page is drawn. |
 | `src/assets/brand/` | The logo's two drawings: the mark and the name as outlines. Everything else is built from them. |

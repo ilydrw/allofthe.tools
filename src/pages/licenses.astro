@@ -1,0 +1,132 @@
+---
+import Base from '../layouts/Base.astro';
+import avif from '../../node_modules/@jsquash/avif/package.json';
+import webp from '../../node_modules/@jsquash/webp/package.json';
+import featureDetect from '../../node_modules/wasm-feature-detect/package.json';
+import mediabunny from '../../node_modules/mediabunny/package.json';
+import mp3 from '../../node_modules/@mediabunny/mp3-encoder/package.json';
+import aac from '../../node_modules/@mediabunny/aac-encoder/package.json';
+import vtracer from '../../node_modules/vtracer-wasm/package.json';
+import clientZip from '../../node_modules/client-zip/package.json';
+import inter from '../../node_modules/@fontsource-variable/inter/package.json';
+// The texts are the files each package ships, so an upgrade that changes one changes this page.
+import apache from '../../node_modules/@jsquash/avif/LICENSE?raw';
+import mpl from '../../node_modules/mediabunny/LICENSE?raw';
+import lame from '../../node_modules/@mediabunny/mp3-encoder/licenses/lame/COPYING?raw';
+import lameNote from '../../node_modules/@mediabunny/mp3-encoder/licenses/lame/LICENSE?raw';
+import ffmpeg from '../../node_modules/@mediabunny/aac-encoder/licenses/ffmpeg/COPYING.LGPLv2.1?raw';
+import ffmpegNote from '../../node_modules/@mediabunny/aac-encoder/licenses/ffmpeg/LICENSE.md?raw';
+import vtracerMit from '../../node_modules/vtracer-wasm/LICENSE?raw';
+import clientZipMit from '../../node_modules/client-zip/LICENSE.txt?raw';
+import ofl from '../../node_modules/@fontsource-variable/inter/LICENSE?raw';
+
+interface Notice {
+	name: string;
+	version: string;
+	/** What it does on this site. */
+	use: string;
+	license: string;
+	link: string;
+	/** Software it contains that has a license of its own. */
+	contains?: { name: string; license: string; link: string }[];
+	texts: { title: string; text: string }[];
+}
+
+const mediabunnySource = 'https://github.com/Vanilagy/mediabunny';
+const notices: Notice[] = [
+	{
+		name: 'jSquash AVIF and WebP', version: `${avif.version} and ${webp.version}`,
+		use: 'Write AVIF and WebP images.',
+		license: 'Apache License 2.0', link: 'https://github.com/jamsinclair/jSquash',
+		contains: [
+			{ name: 'libavif', license: 'BSD 2-Clause', link: 'https://github.com/AOMediaCodec/libavif/blob/main/LICENSE' },
+			{ name: 'libaom', license: 'BSD 2-Clause', link: 'https://aomedia.googlesource.com/aom/+/refs/heads/main/LICENSE' },
+			{ name: 'libwebp', license: 'BSD 3-Clause', link: 'https://chromium.googlesource.com/webm/libwebp/+/refs/heads/main/COPYING' },
+			{ name: 'Squoosh', license: 'Apache License 2.0', link: 'https://github.com/GoogleChromeLabs/squoosh' },
+		],
+		texts: [{ title: 'Apache License 2.0', text: apache }],
+	},
+	{
+		name: 'wasm-feature-detect', version: featureDetect.version,
+		use: 'Checks whether the browser can run the faster AVIF encoder.',
+		license: 'Apache License 2.0', link: 'https://github.com/GoogleChromeLabs/wasm-feature-detect',
+		texts: [],
+	},
+	{
+		name: 'Mediabunny', version: mediabunny.version,
+		use: 'Reads and writes audio and video files.',
+		license: 'Mozilla Public License 2.0', link: mediabunnySource,
+		texts: [{ title: 'Mozilla Public License 2.0', text: mpl }],
+	},
+	{
+		name: 'Mediabunny MP3 encoder', version: mp3.version,
+		use: 'Writes MP3 sound.',
+		license: 'Mozilla Public License 2.0', link: mediabunnySource,
+		contains: [{ name: 'LAME MP3 Encoder', license: 'GNU Library General Public License 2 or later', link: 'https://lame.sourceforge.io/' }],
+		texts: [{ title: 'LAME: license note', text: lameNote }, { title: 'LAME: GNU Library General Public License', text: lame }],
+	},
+	{
+		name: 'Mediabunny AAC encoder', version: aac.version,
+		use: 'Writes AAC sound in browsers that cannot.',
+		license: 'Mozilla Public License 2.0', link: mediabunnySource,
+		contains: [{ name: 'FFmpeg (libavcodec)', license: 'GNU Lesser General Public License 2.1 or later', link: 'https://ffmpeg.org/' }],
+		texts: [{ title: 'FFmpeg: license note', text: ffmpegNote }, { title: 'FFmpeg: GNU Lesser General Public License 2.1', text: ffmpeg }],
+	},
+	{
+		name: 'vtracer-wasm', version: vtracer.version,
+		use: 'Traces images into SVG paths.',
+		license: 'MIT License', link: 'https://github.com/jsscheller/vtracer-wasm',
+		contains: [{ name: 'VTracer', license: 'MIT License', link: 'https://github.com/visioncortex/vtracer' }],
+		texts: [{ title: 'MIT License (vtracer-wasm)', text: vtracerMit }],
+	},
+	{
+		name: 'client-zip', version: clientZip.version,
+		use: 'Builds the ZIP for "Download all".',
+		license: 'MIT License', link: 'https://github.com/Touffy/client-zip',
+		texts: [{ title: 'MIT License (client-zip)', text: clientZipMit }],
+	},
+	{
+		name: 'Inter', version: inter.version,
+		use: 'The typeface.',
+		license: 'SIL Open Font License 1.1', link: 'https://github.com/rsms/inter',
+		texts: [{ title: 'SIL Open Font License 1.1', text: ofl }],
+	},
+];
+---
+
+<Base title="Open-source licenses" description="The open-source software AllOfThe.Tools is built with, and the licenses it is used under.">
+	<h1 class="nameplate">Open-source licenses</h1>
+	<div class="prose">
+		<p>The converters on this site run on open-source software that is sent to your browser. This page lists it, with the license each part is used under.</p>
+		<p>The LAME and FFmpeg encoders are used under the GNU Lesser General Public License, as the unmodified builds that <a href={mediabunnySource}>Mediabunny</a> publishes. Their source code and the steps to build them yourself are in that project.</p>
+	</div>
+
+	{
+		notices.map((notice) => (
+			<section class="section notice">
+				<h2 class="section__title">{notice.name} <small>{notice.version}</small></h2>
+				<p class="section__note">
+					{notice.use} <a href={notice.link}>{notice.license}</a>.
+				</p>
+				{notice.contains && (
+					<p class="section__note">
+						Contains{' '}
+						{notice.contains.map((part, index) => (
+							<>
+								{index > 0 && ', '}
+								<a href={part.link}>{part.name}</a> ({part.license})
+							</>
+						))}
+						.
+					</p>
+				)}
+				{notice.texts.map(({ title, text }) => (
+					<details class="license">
+						<summary>{title}</summary>
+						<pre>{text}</pre>
+					</details>
+				))}
+			</section>
+		))
+	}
+</Base>
