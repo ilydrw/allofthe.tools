@@ -10,5 +10,12 @@
 	},
 	"ratelimits": [
 		{ "name": "IMPORT_LIMIT", "namespace_id": "730613", "simple": { "limit": 10, "period": 60 } }
-	]
+	],
+	// Branch previews (`npx wrangler preview`) inherit nothing from above and stop without this block.
+	// The limit has its own namespace so that imports on a preview do not count against visitors of the site.
+	"previews": {
+		"ratelimits": [
+			{ "name": "IMPORT_LIMIT", "namespace_id": "730614", "simple": { "limit": 10, "period": 60 } }
+		]
+	}
 }
